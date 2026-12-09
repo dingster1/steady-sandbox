@@ -269,6 +269,7 @@ textarea.tin{min-height:70px;resize:vertical}
 .fhint{margin:6px 2px 0;font-size:12.5px;color:var(--sub)}
 .cgrid.cgw{grid-template-columns:repeat(7,1fr) 38px}.cwk{display:flex;align-items:center;justify-content:center;border-left:1px solid var(--fill);margin-left:4px}.cwk span{width:24px;height:24px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}.cwk span svg{width:14px;height:14px}.cwkn{font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
 .gpschip{display:inline-block;margin:0 auto 10px;padding:4px 10px;border-radius:12px;background:var(--fill);font-size:12.5px;color:var(--sub)}.wpseg{margin:12px 0 2px}
+.bkrow{display:flex;width:100%;align-items:center;gap:10px;border:0;border-top:1px solid var(--fill);background:none;padding:10px 0;text-align:left;color:var(--ink);min-height:44px}.metric>small+.bkrow{border-top:0}.bkrow>span{flex:1;min-width:0}.bkrow b{display:block;font-size:16px}.bkrow small{display:block;font-size:13.5px;margin-top:1px}.bkrow .bksub{color:var(--sub);font-size:12.5px}.bkrow em{font-style:normal;color:var(--sub);font-size:13.5px;white-space:nowrap}.tbrow .tbsp{flex:0 0 70px;display:block}.tbrow .tbsp svg{width:70px;height:26px;display:block}.tbrow .tbup{min-width:34px;text-align:right;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.fedchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.fedchips span{padding:5px 10px;border-radius:14px;background:var(--fill);font-size:13px;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -500,6 +501,23 @@ function pickerHTML(sh){
 /* ---------- Seed data ---------- */
 const clone=o=>JSON.parse(JSON.stringify(o));
 function instantiate(t,id,created){const a=clone(t);a.templateId=t.id;a.id=id||t.id;a.created=created||TODAY;return a}
+/* D-077 Launch mode: show the app the way version 1 ships. f = featured, h = held back for a later release, anything else = found by search.
+   Nothing is removed: every activity stays in TEMPLATES and in the tests (the tests open the page with ?all=1). Swift: a 'released' flag on each catalog entry. */
+const REL={espresso:'f',drums:'f',puppy:'f',walking:'f',running:'f',cycling:'f',strength:'h',calisthenics:'h',pills:'h'},FEAT=['espresso','drums','puppy','walking','running','cycling'];
+const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search);
+const launch=()=>{const v=data&&data.prefs&&data.prefs.launch;return v!==undefined?!!v:!ALLQ};
+const tplShown=q=>!launch()?Object.values(TEMPLATES):q?Object.values(TEMPLATES).filter(t=>REL[t.id]!=='h').sort((x,y)=>(REL[x.id]==='f'?0:1)-(REL[y.id]==='f'?0:1)):FEAT.map(k=>TEMPLATES[k]);
+function seedLaunch(){const base=seed(),keep=['espresso','puppy','walking'],by={};base.activities.forEach(a=>by[a.id]=a);
+ const ses=base.sessions.filter(x=>keep.includes(x.activityId));let s=53,n=0;const q=()=>(s=(s*16807)%2147483647)/2147483647,add=(id,k,v,h)=>{const t=parse(k);t.setHours(h,10+n%40,0,0);ses.push({id:'L'+(n++),activityId:id,date:k,at:t.getTime(),values:v})};
+ /* two bags of beans, so each has its own best shot */
+ ses.forEach(x=>{if(x.activityId==='espresso'&&parse(x.date)<addDays(NOW,-24))x.values.beans='Colombia Huila'});
+ const dr=instantiate(TEMPLATES.drums,null,key(addDays(NOW,-34))),ru=instantiate(TEMPLATES.running,null,key(addDays(NOW,-27))),cy=instantiate(TEMPLATES.cycling,null,key(addDays(NOW,-27)));
+ for(let i=34;i>=1;i--){const d=addDays(NOW,-i),k=key(d),dow=d.getDay(),w=Math.floor((34-i)/7);
+  if(dow!==0&&q()>.15){const pcs=[{name:'Single stroke roll',tempo:80+10*w,clean:3,minutes:8},{name:'Paradiddle',tempo:60+5*w,clean:1+Math.floor(q()*3),minutes:10}];if(w>=2)pcs.push({name:'Double stroke roll',tempo:60+5*(w-2),clean:q()>.4?3:2,minutes:10});
+   add('drums',k,{pieces:pcs,minutes:pcs.reduce((t,e)=>t+e.minutes,0),kit:'Practice pad',note:''},19)}
+  if(i<=27&&[2,4,6].includes(dow)&&q()>.2){const di=Math.round((2.4+q()*2)*10)/10;add('running',k,{distance:di,minutes:Math.round(di*(9.8-w*.1)),runtype:dow===6?'Long':'Easy',effort:3,note:''},7)}
+  if(i<=27&&[0,3].includes(dow)&&q()>.25){const m=40+Math.round(q()*4)*5;add('cycling',k,{minutes:m,distance:Math.round(m/4.1*10)/10,ridetype:'Outdoor',effort:3,note:''},17)}}
+ return{activities:[by.espresso,dr,by.puppy,by.walking,ru,cy],sessions:ses,span:base.span,demoVer:6}}
 function seed(span=56){
  let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
  const acts=['reading','strength','music','espresso'].map(t=>instantiate(TEMPLATES[t],null,key(addDays(NOW,-(span-1)))));
@@ -549,7 +567,7 @@ function loadDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT));if(!d)r
  if(Date.now()-d.startedAt>12*36e5)d.stale=true;else d.recovered=true;ui.sheet=d;ui.min=false}catch(e){}}
 let data;try{data=JSON.parse(localStorage.getItem(STORE))}catch(e){}
 /* Sandbox: saved data from before demo version 3 is replaced once by the new sample data */
-if(!data||!data.activities||(data.demoVer||0)<5){data=seed();try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}}
+if(!data||!data.activities||(data.demoVer||0)<(ALLQ?5:6)){data=FIRSTQ?{demoVer:6,activities:[],sessions:[],prefs:{sort:'custom',dir:'desc',hidden:[],showAll:true,plan:'free'}}:ALLQ?seed():seedLaunch();try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}}
 /* D-042: strength activities move from one exercise per log to a workout of several exercises. Lossless. */
 (function migratePieces(){let ch=false;data.activities.forEach(a=>{const ip=a.fields.findIndex(f=>f.key==='piece'),it=a.fields.findIndex(f=>f.key==='tempo');
  if(ip<0||it<0||a.fields.some(f=>f.type==='pieces'))return;a.fields=a.fields.filter(f=>!['piece','tempo','clean'].includes(f.key));a.fields.unshift({key:'pieces',label:'Pieces',type:'pieces',unit:'bpm',prefill:true});
@@ -842,6 +860,7 @@ function nextStep(a){if(a.templateId==='pills'){if(!(a.meds||[]).length)return'A
 function subline(a){
  const learning=(P().quickTaps||0)<3,quick=isQuick(a);if(a.counterKey){const c=todayCount(a);return c>=a.perDay?`${c} of ${a.perDay} ${a.perDayWord} today · done`:`${c} of ${a.perDay} ${a.perDayWord} today`}if(a.templateId==='pills'){const nx=nextStep(a),c=todayCount(a);return nx?(a.perDay>1?`${c} of ${a.perDay} doses · `:'')+nx:`All ${a.perDay} ${a.perDay===1?'dose':'doses'} today`}
  if(learning&&quick&&!doneToday(a))return'Tap the check button when done';
+ if(a.templateId==='puppy'&&lastFed(a)){const c=todayCount(a),L=lastFed(a);return`Fed ${L.when}${L.ago?`, ${L.ago}`:''} · ${c>=a.perDay?`all ${a.perDay} today`:`${c} of ${a.perDay} today`}`}
  if(a.perDay>1){const c=todayCount(a),s=streak(a);return c>=a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} today · ${s.n} ${s.unit}`:`${c} of ${a.perDay} ${a.perDayWord||'times'} today`}
  const nx=nextStep(a);
  if(a.schedule.type==='weekly'){const w=weekDone(a);return w>=a.schedule.times?`Week complete, ${w} of ${a.schedule.times}`:`${w} of ${a.schedule.times} this week${nx&&!doneToday(a)?' · '+nx:''}`}
@@ -908,6 +927,27 @@ function startLive(a,gps){openLog(a);if(ui.sheet&&ui.sheet.id===a.id){ui.sheet.l
 function hkThen(q){const a=act(q.id);if(q.then==='wpop')ui.wpop=a.id;else if(q.then==='live')startLive(a,'');else if(q.then==='past')openLog(a)}
 function hkOn(a){return P().hk==='on'&&a.hk!==false}
 function hkRow(a){const W=LIVE[a.templateId].word,on=hkOn(a);return`<div class="srow"><span style="color:var(--ink)">Import from Apple Health<small style="display:block;color:var(--sub);font-size:12.5px">${on?`${W[0].toUpperCase()+W.slice(1)}s from Apple Watch and the Fitness app come in on their own`:P().hk==='denied'?'Off. Allow it in iPhone Settings, Health, Data Access':`Off${(data.sessions.some(x=>x.hk&&x.activityId===a.id))?`. ${W[0].toUpperCase()+W.slice(1)}s already brought in stay.`:''}`}</small></span><button class="sw2${on?' on':''}" data-act="hktog" data-id="${a.id}" aria-label="Import ${W}s from Apple Health"></button></div>`}
+/* D-077 polish: the three jobs the lead activities must do well */
+const shortDay=k=>k===TODAY?'today':parse(k).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+function beanBook(a){const m=new Map,sc=x=>(+x.values.taste||0)*10+(x.values.flavor==='Balanced'?5:0);
+ sessOf(a.id).forEach(x=>{const v=x.values,b=String(v.beans||'').trim();if(!b)return;const k=b.toLowerCase(),e=m.get(k)||{bean:b,n:0,best:null,last:x.date};e.n++;e.last=x.date;e.bean=b;if(+v.dose>0&&+v.yield>0&&(!e.best||sc(x)>=sc(e.best)))e.best=x;m.set(k,e)});
+ return[...m.values()].sort((x,y)=>y.last.localeCompare(x.last))}
+const beanBest=(a,b)=>{const k=String(b||'').trim().toLowerCase();return k?(beanBook(a).find(e=>e.bean.toLowerCase()===k)||{}).best||null:null};
+const shotTxt=v=>`${v.dose} g in, ${v.yield} g out${v.time?` in ${v.time} s`:''}${v.grind!=null&&v.grind!==''?`, grind ${v.grind}`:''}`;
+function beansHTML(a){const B=beanBook(a).filter(e=>e.best);if(!B.length)return'';
+ return`<div class="metric"><small style="color:var(--sub)">Your beans · the best shot for each</small>${B.slice(0,6).map(e=>{const v=e.best.values;return`<button class="bkrow" data-act="beanuse" data-id="${a.id}" data-bean="${esc(e.bean)}" aria-label="${esc(e.bean)}. Best shot: ${esc(shotTxt(v))}${v.taste?`, rated ${v.taste} of 5`:''}. Pull it again."><span><b>${esc(e.bean)}</b><small>${esc(shotTxt(v))}</small><small class="bksub">${v.taste?`Rated ${v.taste}/5 · `:''}${shortDay(e.best.date)} · ${e.n} ${e.n===1?'shot':'shots'}</small></span><em>Pull it again ›</em></button>`}).join('')}</div>`}
+function beanHint(a,sh){const b=beanBest(a,sh.v.beans);if(!b||sh.edit===b.id)return'';const v=b.values,same=+sh.v.dose===+v.dose&&String(sh.v.grind??'')===String(v.grind??'');
+ return same?`<p class="fhint">Your best recipe for this bean. Aim for ${v.yield} g out${v.time?` in ${v.time} s`:''}.</p>`:`<p class="fhint">Best with this bean: ${esc(shotTxt(v))}${v.taste?` (${v.taste}/5)`:''}. <button class="linkb" data-act="beanfill">Use it</button></p>`}
+function tempoBook(a){const m=new Map,C=cleanN(a);sessOf(a.id).forEach(x=>pcOf(x).forEach(e=>{if(!e.name||!(+e.tempo>0))return;const o=m.get(e.name)||{name:e.name,clean:[],lastT:0,last:x.date};o.last=x.date;o.lastT=+e.tempo;if(+e.clean>=C)o.clean.push(+e.tempo);m.set(e.name,o)}));
+ return[...m.values()].sort((x,y)=>y.last.localeCompare(x.last))}
+function tempoHTML(a){const B=tempoBook(a);if(!B.length)return'';const it=a.templateId==='drums'?'rudiment':'piece',all=ui.tball===a.id,L=all?B:B.slice(0,5);
+ return`<div class="metric"><small style="color:var(--sub)">Clean tempo, each ${it}</small>${L.map(o=>{const c=o.clean,hi=c.length?Math.max(...c):0,lo=c.length?c[0]:0,up=hi-lo;
+  return`<div class="bkrow tbrow" role="group" aria-label="${esc(o.name)}: ${c.length?`cleanest tempo ${hi} beats per minute${up>0?`, up ${up} since you started`:''}`:`not clean yet, last played at ${o.lastT}`}"><span><b>${esc(o.name)}</b><small>${c.length?(up>0?`${lo} → ${hi} bpm clean`:`${hi} bpm clean`):`Not clean yet · last at ${o.lastT} bpm`}</small><small class="bksub">Last practiced ${shortDay(o.last)}</small></span>${c.length>1?`<i class="tbsp" aria-hidden="true">${spark(c.map((t,i)=>Math.max(...c.slice(0,i+1))),a.color)}</i>`:''}<em class="tbup">${up>0?`+${up}`:''}</em></div>`}).join('')}${B.length>5?`<button class="linkb" data-act="tball" data-id="${a.id}" style="margin-top:6px">${all?'Show fewer':`Show all ${B.length}`}</button>`:''}</div>`}
+function agoTxt(ms){const m=Math.max(0,Math.round((Date.now()-ms)/6e4));return m<1?'just now':m<60?`${m} min ago`:m<1440?`${Math.floor(m/60)} h${m%60&&m<600?` ${m%60} min`:''} ago`:''}
+function lastFed(a){const ss=sessOf(a.id).filter(x=>x.at);if(!ss.length)return null;const x=ss.reduce((b,y)=>y.at>b.at?y:b),yk=key(addDays(NOW,-1));
+ return{x,when:(x.date===TODAY?'':x.date===yk?'yesterday ':shortDay(x.date)+' ')+clockOf(x.at),ago:x.date===TODAY?agoTxt(x.at):''}}
+function fedHTML(a){const L=lastFed(a);if(!L)return'';const v=L.x.values,fa=a.fields.find(f=>f.key==='amount'),u=fa?unitOf(L.x,fa):'',mf=a.fields.find(f=>f.key==='meal'),meals=(mf&&mf.options?mf.options.filter(o=>o!=='Snack'):['Breakfast','Lunch','Dinner']).slice(0,a.perDay||3),td=sessOf(a.id).filter(x=>x.date===TODAY);
+ return`<div class="metric fedcard"><small style="color:var(--sub)">Last fed</small><div><b>${esc(v.meal||'Meal')} · ${esc(L.when)}</b></div><small style="color:var(--sub)">${[L.ago,v.ate?`ate ${String(v.ate).toLowerCase()}`:'',v.amount?`${v.amount} ${u==='cups'&&+v.amount===1?'cup':u}`:''].filter(Boolean).map(esc).join(' · ')}</small><div class="fedchips" role="list" aria-label="Today's meals">${meals.map(mn=>{const d=td.find(x=>x.values.meal===mn);return`<span role="listitem" class="${d?'on':''}" style="${d?`background:${a.color};color:#fff`:''}">${d?'✓ ':''}${esc(mn)}${d&&d.at?` ${clockOf(d.at)}`:''}</span>`}).join('')}</div></div>`}
 function hkCard(a){return`<div class="list" style="margin-top:12px">${hkRow(a)}</div>`}
 function hkExcl(a){const X=(data.hkx||[]).filter(x=>x.activityId===a.id);if(!X.length)return'';const W=LIVE[a.templateId].word;
  return ui.hkshow?`<p class="sec">Excluded from Apple Health · not counted</p><div class="hist">${X.map(x=>`<div class="sw"><div class="swmain hkoff"><b>${esc(summary(a,x))}<small class="hktag">${fmtDay(x.date)}</small></b><button class="linkb" data-act="hkinc" data-sid="${x.id}">Include again</button></div></div>`).join('')}</div><button class="linkb" data-act="hkshowtog" style="margin:4px 2px">Hide excluded</button>`:`<button class="linkb" data-act="hkshowtog" style="margin:6px 2px">${X.length} excluded ${W}${X.length>1?'s':''} · Show</button>`}
@@ -923,9 +963,9 @@ function detail(a){
  <button class="topedit" data-act="aset" data-id="${a.id}" aria-label="Edit ${esc(a.name)}: goal, fields, reminder">Edit</button><div class="big" style="font-size:30px">${esc(a.name)} <span class="tier">${MODE_TAG[modeOf(a)]}</span></div>
  <p class="purpose">${esc(a.purpose)}</p>
  <button class="asum" data-act="aset" data-id="${a.id}"><span>${esc(goalText(a))}${a.perDay>1?`, ${a.perDay} ${esc(a.perDayWord||'times')} a day`:''} · ${remOf(a)?'Reminder '+esc(remText(a)):'No reminder'} · ${MODE_TAG[modeOf(a)]}</span><em>Edit ›</em></button>
- <p class="sec" style="margin-top:6px">Streak · tap a day to see it</p>${calHTML(a)}
+ ${a.templateId==='puppy'?fedHTML(a):''}<p class="sec" style="margin-top:6px">Streak · tap a day to see it</p>${calHTML(a)}
  ${ss.length?`<div class="metric"><small style="color:var(--sub)">${esc(m.label)}</small><div><b>${esc(m.value)}</b></div>${spark(m.series,a.color)}<small style="color:var(--sub)">${esc(m.sub)}</small>${liftChips(a)}</div>`:''}
- ${prog}${a.templateId==='meditate'?medHTML(a):''}${a.templateId==='pills'?medsHTML(a):''}
+ ${a.templateId==='espresso'?beansHTML(a):''}${hasPieces(a)?tempoHTML(a):''}${prog}${a.templateId==='meditate'?medHTML(a):''}${a.templateId==='pills'?medsHTML(a):''}
  ${ss.length?`<div class="stats" style="margin-top:10px">${(c=>`<div class="stat"><small>Consistency</small><b>${c?c.p+'%':'New'}</b><i>${c?c.of:'appears after your first '+(a.schedule.type==='weekly'?'full week':'few days')}</i></div>`)(consistency(a))}<div class="stat"><small>Best streak</small><b>${s.best}</b> <i>${a.schedule.type==='daily'?'days':'weeks'}</i></div></div>`:''}
  <div class="next" style="background:${a.color}"><small>Next suggested action</small><p>${esc(nextAction(a))}</p></div>
  ${isQuick(a)?`${detailFields(a).length?`<button class="goalrow" data-act="logfull" data-id="${a.id}"><span>Want more?</span><b>Add ${esc(detailFields(a).map(f=>f.label.toLowerCase()).join(', '))} today</b><em>Add ›</em></button>`:''}`:''}
@@ -982,7 +1022,7 @@ function menuHTML(){
 /* ---------- Programs: your activities and templates, with search, sort and categories ---------- */
 const PSORT=[['custom','Same order as Today'],['name','Name'],['recent','Last logged'],['added','Date added']];
 const TSORT=[['featured','Featured'],['name','Name'],['cat','Category']];
-const TCATS=()=>['All',...new Set(Object.values(TEMPLATES).map(t=>t.cat))];
+const TCATS=()=>['All',...new Set(tplShown((ui.pq||'').trim()).map(t=>t.cat))];
 const lastLog=a=>{const ss=sessOf(a.id);return ss.length?ss[ss.length-1].date:''};
 function progLists(){
  const p=P(),q=(ui.pq||'').trim().toLowerCase(),cat=ui.pcat||'All',has=(...xs)=>!q||xs.join(' ').toLowerCase().includes(q);
@@ -990,7 +1030,7 @@ function progLists(){
  const src=a=>{const T=TEMPLATES[a.templateId];return!T?'Your own':T.name===a.name?'From a template':`From ${T.name}`};
  let acts=data.activities.filter(a=>has(a.name,(TEMPLATES[a.templateId]||{}).name||'',(TEMPLATES[a.templateId]||{}).cat||'',((TEMPLATES[a.templateId]||{}).tags||[]).join(' '),a.fields.map(f=>f.label).join(' ')));
  const ps=p.psort||'custom';if(ps==='name')acts=[...acts].sort((x,y)=>x.name.localeCompare(y.name));if(ps==='recent')acts=[...acts].sort((x,y)=>lastLog(y).localeCompare(lastLog(x)));if(ps==='added')acts=[...acts].sort((x,y)=>(y.created||'').localeCompare(x.created||''));
- let tps=Object.values(TEMPLATES).filter(t=>(cat==='All'||t.cat===cat)&&has(t.name,t.purpose,t.cat,t.tags.join(' ')));
+ let tps=tplShown(q).filter(t=>(cat==='All'||t.cat===cat)&&has(t.name,t.purpose,t.cat,t.tags.join(' ')));
  const ts=p.tsort||'featured';if(ts==='name')tps=[...tps].sort((x,y)=>x.name.localeCompare(y.name));if(ts==='cat')tps=[...tps].sort((x,y)=>x.cat.localeCompare(y.cat)||x.name.localeCompare(y.name));
  const head=(t,menu,lab)=>`<div class="shd"><span>${t}</span><button class="sortb" data-act="menu" data-v="${menu}" aria-label="Sort ${t}">${SORTI}<span>${lab}</span></button></div>`;
  const vf=a=>a.fields.filter(f=>!f.hidden).length;
@@ -1040,21 +1080,21 @@ function pageHTML(){const pg=ui.page,head=(t,r='')=>`<div class="dim" data-act="
 /* ---------- First launch (D-045) ---------- */
 function onboardHTML(){const o=ui.ob;
  const fa=o.fresh?' anim':'';if(o.step===0)return`<div class="ob${fa}"><div class="obtop"><div class="oblogo">S</div><b>Steady</b><p>Track it, and get better at it. A coach for the things you practice.</p></div>
-  <div class="obpts"><div><i>✓</i><span><b>Log in seconds</b><small>One tap for simple habits, a short form for workouts, espresso or practice.</small></span></div><div><i>▦</i><span><b>See yourself improve</b><small>Streaks, a calendar of your days, and a chart of real progress.</small></span></div><div><i>❄</i><span><b>Miss a day, keep going</b><small>Earn freezes by showing up. No guilt, no nagging.</small></span></div><div><i>⌂</i><span><b>Private by default</b><small>No account, no ads. Your data stays on your iPhone and your iCloud.</small></span></div></div>
+  <div class="obpts"><div><i>✓</i><span><b>Log in seconds</b><small>${launch()?'One tap for simple habits, a short form for espresso, drum practice or a walk.':'One tap for simple habits, a short form for workouts, espresso or practice.'}</small></span></div><div><i>▦</i><span><b>See yourself improve</b><small>Streaks, a calendar of your days, and a chart of real progress.</small></span></div><div><i>❄</i><span><b>Miss a day, keep going</b><small>Earn freezes by showing up. No guilt, no nagging.</small></span></div><div><i>⌂</i><span><b>Private by default</b><small>No account, no ads. Your data stays on your iPhone and your iCloud.</small></span></div></div>
   <button class="primary" style="background:var(--tint)" data-act="obnext">Get started</button></div>`;
  const T=Object.values(TEMPLATES),n=o.sel.length;
- return`<div class="ob${fa}"><div class="obh"><button class="linkb" data-act="obback">‹ Back</button></div><b class="obq">What do you want to keep up?</b><p class="obsub">Pick up to ${FREE_MAX} to start. You can change, rename or add more any time.</p>
-  <input class="tin obsearch" data-obq value="${esc(o.q||'')}" placeholder="Search: coffee, gym, piano, vitamins" aria-label="Search templates" autocomplete="off">
+ return`<div class="ob${fa}"><div class="obh"><button class="linkb" data-act="obback">‹ Back</button></div><b class="obq">${launch()?'What do you want to start with?':'What do you want to keep up?'}</b><p class="obsub">${launch()?'Pick one to start. You can add more any time.':`Pick up to ${FREE_MAX} to start. You can change, rename or add more any time.`}</p>
+  <input class="tin obsearch" data-obq value="${esc(o.q||'')}" placeholder="${launch()?'Search for more: guitar, reading, meditation':'Search: coffee, gym, piano, vitamins'}" aria-label="Search templates" autocomplete="off">
   <div id="obgrid">${obGrid()}</div>
   ${n?`<div class="obpicks"><b>Your picks</b>${o.sel.map(id=>{const t=TEMPLATES[id],ms=modesFor(t),cur=o.modes[id]||modeOf({...t,templateId:id});return`<div class="obpick"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><div><b>${esc(t.name)}</b><div class="seg">${ms.map(m=>`<button class="${cur===m?'on':''}" style="${cur===m?'background:var(--tint)':''}" data-act="obmode" data-id="${id}" data-v="${m}">${MODE_TAG[m]}</button>`).join('')}</div><small>${esc(styleText(t,cur)[1])}</small>${goalPick((o.goal||{})[id]||goalOf(t),'obgoal',id,(o.per||{})[id]||t.perDay||1)}${t.perDay>1?`<div class="seg obper"><span>${esc(t.perDayWord||'times')} a day</span>${[2,3,4].map(k=>`<button class="${((o.per||{})[id]||t.perDay)===k?'on':''}" style="${((o.per||{})[id]||t.perDay)===k?'background:var(--tint)':''}" data-act="obper" data-id="${id}" data-v="${k}">${k}</button>`).join('')}</div>`:''}</div></div>`}).join('')}</div>`:''}
   ${o.err?`<p class="fberr" style="text-align:center">${o.err}</p>`:''}
-  <button class="primary" style="background:var(--tint)" data-act="obdone">${n?`Start with ${n} ${n===1?'activity':'activities'}`:'Continue'}</button>
+  <button class="primary" style="background:var(--tint)" data-act="obdone">${n?(launch()?`Start with ${esc(TEMPLATES[o.sel[0]].name)}`:`Start with ${n} ${n===1?'activity':'activities'}`):'Continue'}</button>
   <button class="linkb obown" data-act="obown">Or create your own from scratch</button></div>`}
-function obGrid(){const o=ui.ob,q=norm(o.q||''),T=Object.values(TEMPLATES).filter(t=>!q||norm([t.name,t.cat,...(t.tags||[])].join(' ')).includes(q)),cats=[...new Set(T.map(t=>t.cat))];
+function obGrid(){const o=ui.ob,q=norm(o.q||''),T=tplShown(q).filter(t=>!q||norm([t.name,t.cat,...(t.tags||[])].join(' ')).includes(q)),cats=launch()&&!q?['']:[...new Set(T.map(t=>t.cat))];
  if(!T.length)return`<p class="hint">No template matches. Pick “create your own” below.</p>`;
- return cats.map(c=>`<p class="obcat">${esc(c)}</p><div class="obgrid">${T.filter(t=>t.cat===c).map(t=>`<button class="obcard${o.sel.includes(t.id)?' on':''}" data-act="obpick" data-v="${t.id}" aria-pressed="${o.sel.includes(t.id)}"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><b>${esc(t.name)}</b><small>${o.sel.includes(t.id)?esc(MODE_TAG[o.modes[t.id]||modeOf({...t,templateId:t.id})]):esc(t.purpose.split('.')[0])}</small>${o.sel.includes(t.id)?'<em>✓</em>':''}</button>`).join('')}</div>`).join('')}
+ return cats.map(c=>`${c?`<p class="obcat">${esc(c)}</p>`:''}<div class="obgrid">${T.filter(t=>!c||t.cat===c).map(t=>`<button class="obcard${o.sel.includes(t.id)?' on':''}" data-act="obpick" data-v="${t.id}" aria-pressed="${o.sel.includes(t.id)}"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><b>${esc(t.name)}</b><small>${o.sel.includes(t.id)?esc(MODE_TAG[o.modes[t.id]||modeOf({...t,templateId:t.id})]):esc(t.purpose.split('.')[0])}</small>${o.sel.includes(t.id)?'<em>✓</em>':''}</button>`).join('')}</div>`).join('')}
 const sampleBar=()=>data.sessions.length<15&&data.activities.length?`<button class="samplebar" data-act="demodata">Sandbox only: load sample activities with weeks of history ›</button>`:'';
-function emptyToday(){return`<div class="empty"><b>Start your first activity</b><p>Pick a template like Read, Strength or Guitar Practice, or build your own. Logging takes a few seconds.</p><button class="primary" style="background:var(--tint)" data-act="tab" data-v="programs">Choose a template</button><button class="linkb" style="margin-top:8px" data-act="build">Create your own</button><button class="linkb" style="margin-top:14px;display:block;width:100%;color:var(--sub);font-size:13px" data-act="demodata">Sandbox only: load sample activities</button></div>`}
+function emptyToday(){return`<div class="empty"><b>Start your first activity</b><p>${launch()?'Pick a ready-made activity like Espresso, Drum Practice or Walking, or build your own.':'Pick a template like Read, Strength or Guitar Practice, or build your own.'} Logging takes a few seconds.</p><button class="primary" style="background:var(--tint)" data-act="tab" data-v="programs">Choose a template</button><button class="linkb" style="margin-top:8px" data-act="build">Create your own</button><button class="linkb" style="margin-top:14px;display:block;width:100%;color:var(--sub);font-size:13px" data-act="demodata">Sandbox only: load sample activities</button></div>`}
 function settings(){
  const st=P().notif||'unknown',rows=[['iCloud sync','On, up to date'],['Account','None needed'],['Ads and tracking','Never'],['Appearance','Match iPhone']];
  const as=data.activities;
@@ -1065,7 +1105,7 @@ function settings(){
  <p class="sec">Data and privacy</p><div class="list">${B('openexport','Export your data','CSV or backup')}${rows.map(([k,v])=>`<div class="srow"><span style="color:var(--ink)">${k}</span><span>${v} · mock</span></div>`).join('')}</div>
  <p class="sec">Your history lives on this iPhone and in your own iCloud. Reinstall the app and it comes back.</p>
  <p class="sec">Help and feedback</p><div class="list">${B('openreport','Report a problem','')}${B('opensuggest','Suggest a feature','')}${B('enjoy','Rate Steady','Preview the prompt')}</div>
- <p class="sec">Sandbox only (not in the app)</p><div class="list">${B('firstlaunch','See first launch','Starts empty')}${B('demodata','Restore demo data','')}${B('plancycle','Plan for testing',planLabel())}</div>`;
+ <p class="sec">Sandbox only (not in the app)</p><div class="list">${B('launchtog','App shown as',launch()?'Version 1 (launch)':'Everything built')}${B('firstlaunch','See first launch','Starts empty')}${B('demodata','Restore demo data','')}${B('plancycle','Plan for testing',planLabel())}</div>`;
 }
 
 /* ---------- Log sheet: generated from the schema ---------- */
@@ -1183,7 +1223,7 @@ function control(f,v,color){
  if(f.type==='rating'){let h='';for(let i=f.min??1;i<=(f.max??5);i++)h+=`<button class="${val===i?'on':''}" style="${val===i?'background:'+color:''};min-width:44px" data-act="set" data-f="${f.key}" data-v="${i}">${i}</button>`;return`<div class="seg">${h}</div>`}
  if(f.type==='choice'&&f.multi){const S=Array.isArray(val)?val:val?[val]:[];return`<div class="seg">${f.options.map(o=>`<button class="${S.includes(o)?'on':''}" style="${S.includes(o)?'background:'+color:''}" data-act="setm" data-f="${f.key}" data-v="${esc(o)}" aria-pressed="${S.includes(o)}">${esc(o)}</button>`).join('')}</div>`}
  if(f.type==='choice')return`<div class="seg">${f.options.map(o=>`<button class="${val===o?'on':''}" style="${val===o?'background:'+color:''}" data-act="set" data-f="${f.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
- if(f.type==='text')return`<div class="ddw"><input class="tin" data-in="${f.key}" data-dd="${f.key}" value="${esc(val)}" aria-label="${esc(f.label)}" autocomplete="off" placeholder="Type, or pick a recent one"><div class="dd" role="listbox"></div></div>`;
+ if(f.type==='text')return`<div class="ddw"><input class="tin" data-in="${f.key}" data-dd="${f.key}" value="${esc(val)}" aria-label="${esc(f.label)}" autocomplete="off" placeholder="Type, or pick a recent one"><div class="dd" role="listbox"></div></div>${f.key==='beans'&&ui.sheet&&act(ui.sheet.id).templateId==='espresso'?`<div id="beanhint">${beanHint(act(ui.sheet.id),ui.sheet)}</div>`:''}`;
  if(f.type==='note')return`<textarea class="tin" data-in="${f.key}" placeholder="Optional" aria-label="${esc(f.label)}">${esc(val)}</textarea>`;
 if(f.type==='exercise'){const rec=recentEx(ui.sheet.id,val);const ex=exInfo(val);
   return`<button class="exsel" data-act="pkopen"><span><b>${esc(val||'Choose exercise')}</b><small>${val?esc(ex.group+' · '+ex.equip)+' · tap to change':'Tap to choose or search'}</small></span><span class="chev">›</span></button>${rec.length>1?`<div class="seg" style="margin-top:8px">${rec.filter(n=>n!==val).slice(0,4).map(n=>`<button data-act="pickex" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}`}
@@ -1318,7 +1358,7 @@ function builderHTML(){
   ${f.hidden?`<div class="bfo"><small>Hidden. Past values are kept.</small><button class="linkb" data-act="brestore" data-i="${i}">Restore</button></div>`:`<div class="bfo"><button class="bt${f.pre?' on':''}" data-act="bpre" data-i="${i}">Same as last time</button><button class="bt${f.opt?' on':''}" data-act="bopt" data-i="${i}">Optional</button>${f.locked?'<span class="lock" title="Needed by this template">Needed</span>':`<button class="bx" data-act="brm" data-i="${i}" aria-label="Remove ${esc(f.label)}">×</button>`}</div>
   ${['number','time'].includes(f.ft)&&!f.hidden?`<div class="trange"><small>Target</small><input class="bin sm" inputmode="decimal" data-btlo="${i}" value="${esc(f.tlo||'')}" placeholder="min" aria-label="${esc(f.label)} target minimum"><span>to</span><input class="bin sm" inputmode="decimal" data-bthi="${i}" value="${esc(f.thi||'')}" placeholder="max" aria-label="${esc(f.label)} target maximum"><small>optional</small></div>`:''}
   ${f.ft==='number'?`<div class="unitrow"><small>Unit</small><input class="bin sm" data-bu="${i}" value="${esc(f.unit)}" placeholder="pages, bpm, steps, cups" aria-label="Unit for ${esc(f.label)}"></div>${(()=>{const cat=UNITS[f.unit]?UNITS[f.unit][0]:null,L=!f.unit?UNIT_CHIPS:cat?UNIT_CHIPS.filter(u=>UNITS[u][0]===cat&&u!==f.unit):[];return L.length?`<div class="uchips"><small>${f.unit?'Switch to':'Common units'}</small>${L.map(u=>`<button class="${f.unit===u?'on':''}" data-act="bunit" data-i="${i}" data-v="${u}">${u}</button>`).join('')}</div>`:''})()}${unitNote(f,i)}`:''}${f.ft==='pick'?choiceEd(f,i):''}`}</div>`;
- const starts=[['scratch','From scratch'],...Object.keys(TEMPLATES).map(t=>[t,TEMPLATES[t].name])];
+ const starts=[['scratch','From scratch'],...Object.keys(TEMPLATES).filter(t=>!launch()||REL[t]!=='h').map(t=>[t,TEMPLATES[t].name])];
  return`<div class="dim" data-act="bcancel"></div><div class="sheet bsheet" role="dialog" aria-label="${editing?'Edit activity':'New activity'}"><div class="grab"></div>
  <div class="shead"><button data-act="bcancel">Cancel</button><b>${editing?'Edit activity':'New activity'}</b><button data-act="bsave" style="font-weight:600">${editing?'Save':'Create'}</button></div>
  <div class="sbody">
@@ -1593,10 +1633,11 @@ const CARDNAME={time:'Minutes',amount:'',rating:'How it went',pick:'',note:'Note
 const CARDPH={time:'Minutes practiced',amount:'Glasses of water',rating:'How it went',pick:'Time of day',note:'Note',workout:'Exercises',pieces:'Pieces',yesno:'Warmed up first?',sets:'Sets',text:'Beans, route, book'};
 const AMOUNT_UNITS=['glasses','pages','cups','ml','km','mi','times'];
 const cap1=t=>t?t[0].toUpperCase()+t.slice(1):t;
-function tplMatches(q){q=norm(q||'');if(!q)return[];return Object.values(TEMPLATES).filter(t=>norm([t.name,...(t.tags||[])].join(' ')).split(/[\s,-]+/).some(w=>w.startsWith(q)||(q.length>3&&q.startsWith(w)&&w.length>3))||norm(t.name).includes(q))}
+function tplMatches(q){q=norm(q||'');if(!q)return[];return tplShown(q).filter(t=>norm([t.name,...(t.tags||[])].join(' ')).split(/[\s,-]+/).some(w=>w.startsWith(q)||(q.length>3&&q.startsWith(w)&&w.length>3))||norm(t.name).includes(q))}
 function npList(){const q=(ui.np.q||'').trim(),M=tplMatches(q),strong=M.filter(t=>norm(t.name).startsWith(norm(q))||norm(q).startsWith(norm(t.name).split(' ')[0]));
  const tRow=t=>`<button class="nprow" data-act="add" data-id="${t.id}"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><span><b>${esc(t.name)}</b><small>Template · ${esc(t.purpose.split('.')[0])}</small></span><em>›</em></button>`;
  const create=`<button class="nprow npcreate" data-act="npcreate"><span class="ic" style="background:var(--tint)">+</span><span><b>${q?`Create “${esc(cap1(q))}”`:'Create your own'}</b><small>${q?'Your own activity, set up in a few taps':'Name it, pick how often, done'}</small></span><em>›</em></button>`;
+ if(!q&&launch())return create+`<p class="obcat">Ready-made</p>${tplShown('').map(tRow).join('')}<p class="hint" style="text-align:left;margin:10px 2px">Looking for something else? Type it above: guitar, reading, meditation, golf…</p>`;
  if(!q){const T=Object.values(TEMPLATES),cats=[...new Set(T.map(t=>t.cat))];return create+cats.map(c=>`<p class="obcat">${esc(c)}</p>${T.filter(t=>t.cat===c).map(tRow).join('')}`).join('')}
  const rest=M.filter(t=>!strong.includes(t));
  return strong.map(tRow).join('')+create+(rest.length?`<p class="obcat">Templates that match</p>${rest.map(tRow).join('')}`:'')}
@@ -1768,10 +1809,14 @@ document.addEventListener('click',e=>{
   case'enjoyyes':ui.enjoy='rate';P().rated=true;save();break;
   case'enjoyno':ui.enjoy=null;P().rated=true;save();ui.page={k:'suggest',fresh:true};toast('Thanks for being honest. What would make it better?');break;
   case'star':case'enjoyclose':ui.enjoy=null;if(d.act==='star')toast('Thanks for rating Steady.');break;
+  case'beanuse':{const A=act(d.id),b=beanBest(A,d.bean);if(!b)break;openLog(A);const S=ui.sheet;if(S&&S.id===A.id&&S.mode==='log'){S.v.beans=d.bean;S.v.dose=b.values.dose;if(b.values.grind!=null)S.v.grind=b.values.grind;['beans','dose','grind'].forEach(k=>S.pre.add(k));S.prompt=`Your best shot with ${d.bean}: ${shotTxt(b.values)}. Aim for ${b.values.yield} g out${b.values.time?` in ${b.values.time} s`:''}.`}break}
+  case'beanfill':{const A=act(sh.id),b=beanBest(A,sh.v.beans);if(!b)break;sh.v.dose=b.values.dose;if(b.values.grind!=null)sh.v.grind=b.values.grind;sh.prompt=`Aim for ${b.values.yield} g out${b.values.time?` in ${b.values.time} s`:''}.`;break}
+  case'tball':ui.tball=ui.tball===d.id?null:d.id;break;
+  case'launchtog':P().launch=!launch();save();toast(launch()?'Showing version 1: six featured activities, more by search.':'Showing everything built, including activities planned for later.');break;
   case'firstlaunch':ui.confirm={title:'See first launch?',msg:'This clears the sandbox so you can try the app as a new user. You can restore the demo data any time in Settings.',kind:'firstlaunch'};break;
-  case'demodata':data=seed();data.prefs={sort:'custom',dir:'desc',hidden:[],showAll:true};save();ui.tab='today';ui.detail=null;toast('Demo data restored.');break;
+  case'demodata':{const L=launch(),lp=P().launch;data=L?seedLaunch():seed();data.demoVer=6;data.prefs={sort:'custom',dir:'desc',hidden:[],showAll:true};if(lp!==undefined)data.prefs.launch=lp}save();ui.tab='today';ui.detail=null;toast('Demo data restored.');break;
   case'plancycle':{const o=['demo','free','trial','plus'];P().plan=o[(o.indexOf(plan())+1)%o.length];save();break}
-  case'dofirst':data={demoVer:5,activities:[],sessions:[],prefs:{sort:'custom',dir:'desc',hidden:[],showAll:true,plan:'free'}};save();try{localStorage.removeItem(DRAFT)}catch(e){}ui.confirm=null;ui.sheet=null;ui.min=false;ui.detail=null;ui.tab='today';ui.ob={step:0,sel:[],modes:{},fresh:true};break;
+  case'dofirst':data={demoVer:6,activities:[],sessions:[],prefs:{sort:'custom',dir:'desc',hidden:[],showAll:true,plan:'free'}};save();try{localStorage.removeItem(DRAFT)}catch(e){}ui.confirm=null;ui.sheet=null;ui.min=false;ui.detail=null;ui.tab='today';ui.ob={step:0,sel:[],modes:{},fresh:true};break;
   case'stylesel':ui.style.sel=d.v;break;
   case'styleper':ui.style.per=+d.v;break;
   case'stylegoal':{const cur=ui.style.goal||goalOf(ui.style.tid?TEMPLATES[ui.style.tid]:act(ui.style.id));ui.style.goal=d.v==='w'?(cur==='d'?'3':cur):d.v;break}
@@ -1785,7 +1830,7 @@ document.addEventListener('click',e=>{
   case'bmode':{const b=ui.builder;b.mode=d.v;if(d.v==='guided'&&b.fields.some(f=>f.ft==='pieces'&&!f.hidden))b.coach.ladder.on=true;break}
   case'obnext':ui.ob.step=1;ui.ob.fresh=true;break;
   case'obback':ui.ob.step=0;ui.ob.fresh=true;break;
-  case'obpick':{const o=ui.ob,i=o.sel.indexOf(d.v);o.err='';if(i>=0)o.sel.splice(i,1);else if(o.sel.length>=FREE_MAX)o.err=`The free version starts with ${FREE_MAX}. Add more later, or try Plus for unlimited.`;else{const T0=TEMPLATES[d.v];o.sel.push(d.v);o.modes[d.v]=modeOf({...T0,templateId:d.v})}break}
+  case'obpick':{const o=ui.ob,i=o.sel.indexOf(d.v);o.err='';if(launch()&&i<0){o.sel=[d.v];o.modes={[d.v]:modeOf({...TEMPLATES[d.v],templateId:d.v})};break}if(i>=0)o.sel.splice(i,1);else if(o.sel.length>=FREE_MAX)o.err=`The free version starts with ${FREE_MAX}. Add more later, or try Plus for unlimited.`;else{const T0=TEMPLATES[d.v];o.sel.push(d.v);o.modes[d.v]=modeOf({...T0,templateId:d.v})}break}
   case'obmode':ui.ob.modes[d.id]=d.v;break;
   case'obper':(ui.ob.per=ui.ob.per||{})[d.id]=+d.v;break;
   case'obdone':case'obown':{const o=ui.ob;if(d.act==='obdone'&&!o.sel.length){o.err='Pick at least one, or create your own below.';break}
@@ -1953,7 +1998,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.pk){sh.q=t.value;const tmp=document.createElement('div');tmp.innerHTML=pickerHTML(sh);document.getElementById('pklist').replaceWith(tmp.querySelector('#pklist'));return}
  if(t.dataset.cin){sh[t.dataset.cin]=t.value;return}
  if(t.dataset.dd)fillDD(t);
- if(t.dataset.in){const f=act(sh.id).fields.find(x=>x.key===t.dataset.in);sh.v[f.key]=['text','note'].includes(f.type)?t.value:num(t.value,f);sh.pre.delete(f.key);return}
+ if(t.dataset.in){const f=act(sh.id).fields.find(x=>x.key===t.dataset.in);sh.v[f.key]=['text','note'].includes(f.type)?t.value:num(t.value,f);sh.pre.delete(f.key);const bh=document.getElementById('beanhint');if(bh)bh.innerHTML=beanHint(act(sh.id),sh);return}
  if(t.dataset.sin!==undefined){const S=t.dataset.e!==undefined?sh.v.workout[+t.dataset.e].sets:sh.v.sets;S[+t.dataset.sin][t.dataset.c]=num(t.value);}
  saveDraft();
 });
@@ -2035,6 +2080,7 @@ loadDraft();
 setInterval(()=>{const sh=ui.sheet;if(sh&&sh.live&&!ui.min){const N=liveNums(sh),q=i=>document.getElementById(i);if(q('lvt'))q('lvt').textContent=mmss(Math.floor(N.sec));if(q('lvv'))q('lvv').textContent=N.speed+' '+(N.u==='km'?'km/h':'mph');if(q('lvs'))q('lvs').textContent=N.steps.toLocaleString();if(q('lvd'))q('lvd').textContent=N.dist.toFixed(2)+' '+N.u;if(q('lvp'))q('lvp').textContent=N.pace+' /'+N.u}if(sh&&sh.live&&ui.min){const e=document.getElementById('pillsteps');if(e)e.textContent=pillNum(sh)}},1000);
 setInterval(()=>{if(ui.sheet&&ui.sheet.startedAt)document.querySelectorAll('[data-elapsed]').forEach(e=>e.textContent=fmtT(Date.now()-ui.sheet.startedAt))},1000);
 $('clock').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/,'');
+if(FIRSTQ&&!data.activities.length&&!P().onboarded)ui.ob={step:0,sel:[],modes:{},fresh:true};
 try{hkSync()}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{if(hkSync())render()}catch(e){}}});
 render();
