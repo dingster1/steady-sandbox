@@ -305,6 +305,8 @@ textarea.tin{min-height:70px;resize:vertical}
 .obmore{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;background:none;border:0;padding:0 2px 6px;font:inherit;font-size:14px;color:var(--sub)}.obmore i{font-style:normal;color:var(--tint);font-weight:600}
 .fhk{font-style:normal;font-weight:400;color:var(--sub);font-size:13px}.stepper .ubtn{width:auto;height:auto;min-height:44px;min-width:44px;background:none;border:0;border-radius:0;font:inherit;font-size:16px;color:var(--tint);font-weight:600;padding:0 4px;white-space:nowrap}.ubtn i{font-style:normal}
 .ulog button{min-height:44px;min-width:44px;padding:5px 14px;font-size:15px}
+.rchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rc{min-height:44px;border:0;border-radius:99px;background:var(--fill);padding:6px 14px;font:inherit;font-size:15px;color:var(--text,inherit);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc.on{background:var(--tintbg);color:#fff}.rc.edit{background:none;color:var(--tint);font-weight:600;padding:6px 8px}.rc.del{display:inline-flex;align-items:center;gap:8px}.rc.del span{overflow:hidden;text-overflow:ellipsis}.rc.del i{font-style:normal;color:var(--red);font-weight:700}
+.alert .abtns{position:sticky;bottom:0;background:var(--card);z-index:2}
 </style>
 </head>
 <body>
@@ -1267,7 +1269,7 @@ function control(f,v,color){
  if(f.type==='rating'){let h='';for(let i=f.min??1;i<=(f.max??5);i++)h+=`<button class="${val===i?'on':''}" style="${val===i?'background:'+color:''};min-width:44px" data-act="set" data-f="${f.key}" data-v="${i}">${i}</button>`;return`<div class="seg">${h}</div>`}
  if(f.type==='choice'&&f.multi){const S=Array.isArray(val)?val:val?[val]:[];return`<div class="seg">${f.options.map(o=>`<button class="${S.includes(o)?'on':''}" style="${S.includes(o)?'background:'+color:''}" data-act="setm" data-f="${f.key}" data-v="${esc(o)}" aria-pressed="${S.includes(o)}">${esc(o)}</button>`).join('')}</div>`}
  if(f.type==='choice')return`<div class="seg">${f.options.map(o=>`<button class="${val===o?'on':''}" style="${val===o?'background:'+color:''}" data-act="set" data-f="${f.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
- if(f.type==='text')return`<div class="ddw"><input class="tin" data-in="${f.key}" data-dd="${f.key}" value="${esc(val)}" aria-label="${esc(f.label)}" autocomplete="off" placeholder="Type, or pick a recent one"><div class="dd" role="listbox"></div></div>${f.key==='beans'&&ui.sheet&&act(ui.sheet.id).templateId==='espresso'?`<div id="beanhint">${beanHint(act(ui.sheet.id),ui.sheet)}</div>`:''}`;
+ if(f.type==='text')return`<div class="ddw"><input class="tin" data-in="${f.key}" data-dd="${f.key}" value="${esc(val)}" aria-label="${esc(f.label)}" autocomplete="off" placeholder="Type, or pick a recent one"><div class="dd" role="listbox"></div></div>${recentChips(f,val)}${f.key==='beans'&&ui.sheet&&act(ui.sheet.id).templateId==='espresso'?`<div id="beanhint">${beanHint(act(ui.sheet.id),ui.sheet)}</div>`:''}`;
  if(f.type==='note')return`<textarea class="tin" data-in="${f.key}" placeholder="Optional" aria-label="${esc(f.label)}">${esc(val)}</textarea>`;
 if(f.type==='exercise'){const rec=recentEx(ui.sheet.id,val);const ex=exInfo(val);
   return`<button class="exsel" data-act="pkopen"><span><b>${esc(val||'Choose exercise')}</b><small>${val?esc(ex.group+' · '+ex.equip)+' · tap to change':'Tap to choose or search'}</small></span><span class="chev">›</span></button>${rec.length>1?`<div class="seg" style="margin-top:8px">${rec.filter(n=>n!==val).slice(0,4).map(n=>`<button data-act="pickex" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}`}
@@ -1749,7 +1751,7 @@ function cardCreate(){const c=ui.card;c.err=null;const name=(c.name||'').trim();
  const a=act(ui.inspect);a.color=c.color;if(ctr){const fk=a.fields.find(f=>f.label===ctr.label);a.counterKey=fk&&fk.key;a.perDayWord=ctr.unit||'times';a.purpose=`${ctr.target} ${ctr.unit} a day, one tap at a time.`}
  if(wk&&!wk.coach){delete a.progress}save();return true}
 /* Unsaved changes: every editor remembers how it looked when it opened; leaving with changes asks first */
-const UIKEYS=new Set(['upick','adv','preview','fresh','err','more','confirm','wexp','pexp','picker','pq','pi','focusPc','scrollTo','recovered','first']);
+const UIKEYS=new Set(['upick','ddedit','adv','preview','fresh','err','more','confirm','wexp','pexp','picker','pq','pi','focusPc','scrollTo','recovered','first']);
 const edState=t=>{const o=t==='card'?(ui.card?{n:ui.card.name,g:ui.card.goal,p:ui.card.per,f:ui.card.fields,c:ui.card.cur}:null):t==='builder'?ui.builder:t==='med'?ui.med:t==='rem'?ui.rem:t==='goal'?ui.goal:t==='tstep'?ui.tstep:t==='sess'?(ui.sheet&&ui.sheet.edit?{v:ui.sheet.v,when:ui.sheet.when}:null):t==='create'?(ui.sheet&&ui.sheet.mode==='create'?ui.sheet:null):null;return o?JSON.stringify(o,(k,v)=>UIKEYS.has(k)?undefined:v):null};
 const EDITORS={card:['ccancel','this new activity'],builder:['bcancel','this activity'],med:['medcancel','this pill'],rem:['remcancel','this reminder'],goal:['goalcancel','this goal'],tstep:['tcancel','the tempo step'],sess:['close','this session'],create:['close','this activity']};
 function edSnap(){ui._snap=ui._snap||{};for(const t in EDITORS){const st=edState(t);if(st==null)delete ui._snap[t];else if(ui._snap[t]==null)ui._snap[t]=st}}
@@ -1785,6 +1787,9 @@ document.addEventListener('click',e=>{
   case'more':sh.more=true;break;
   case'set':{const f=act(sh.id).fields.find(x=>x.key===d.f);let v=d.v;if(f.type==='boolean')v=v==='true';if(f.type==='rating')v=+v;sh.v[d.f]=v;sh.pre.delete(d.f);
    if(act(sh.id).templateId==='strength'&&d.f==='exercise'){const prev=[...sessOf(sh.id)].reverse().find(s=>s.values.exercise===v);if(prev){sh.v.sets=clone(prev.values.sets);sh.prompt=`Prefilled from your last ${v}.`}}break}
+  case'ddpick':{sh.v[d.f]=d.v;sh.pre.delete(d.f);break}
+  case'ddedit':sh.ddedit=sh.ddedit===d.f?null:d.f;break;
+  case'ddhide':{const A=act(sh.id);A.hid=A.hid||{};(A.hid[d.f]=A.hid[d.f]||[]).push(String(d.v).toLowerCase());if(!recentText(sh.id,d.f).length)sh.ddedit=null;save();break}
   case'upick':sh.upick=sh.upick===d.f?null:d.f;break;
   case'uset':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f),from=f.unit;sh.upick=null;if(from===d.v)break;
    sessOf(A.id).forEach(x=>{if(x.values[f.key]===undefined||x.values[f.key]===''||(x.values._u&&x.values._u[f.key]))return;x.values._u=x.values._u||{};x.values._u[f.key]=from});
@@ -2110,7 +2115,10 @@ document.addEventListener('pointermove',e=>{
 document.addEventListener('touchmove',e=>{if(drag||(sw&&sw.h))e.preventDefault()},{passive:false});
 /* Text fields: a dropdown of recently used entries opens under the box on focus and filters as you type.
    It overlays the form, so nothing below moves. */
-function recentText(id,k){const seen=[];[...sessOf(id)].reverse().forEach(x=>{const t=String(x.values[k]||'').trim();if(t&&!seen.includes(t))seen.push(t)});return seen}
+/* Recent values as tappable chips under a text field (F-75). 'Edit list' lets you take old ones off the list; logged sessions are not changed. */
+function recentChips(f,val){const sh=ui.sheet;if(!sh)return'';const cur=String(val||'').trim().toLowerCase(),ed=sh.ddedit===f.key,L=recentText(sh.id,f.key).slice(0,ed?12:6);if(!L.length||(L.length===1&&L[0].toLowerCase()===cur&&!ed))return'';
+ const noun=f.label.toLowerCase();return`<div class="rchips" role="group" aria-label="Recent ${esc(noun)}">${L.map(t=>ed?`<button class="rc del" data-act="ddhide" data-f="${f.key}" data-v="${esc(t)}" aria-label="Remove ${esc(t)} from the list"><span>${esc(t)}</span><i aria-hidden="true">✕</i></button>`:`<button class="rc${t.toLowerCase()===cur?' on':''}" aria-pressed="${t.toLowerCase()===cur}" data-act="ddpick" data-f="${f.key}" data-v="${esc(t)}">${esc(t)}</button>`).join('')}<button class="rc edit" data-act="ddedit" data-f="${f.key}">${ed?'Done':'Edit list'}</button></div>${ed?`<p class="fhint">Tap ✕ to take one off this list. Your logged sessions stay as they are.</p>`:''}`}
+function recentText(id,k){const hid=((act(id)||{}).hid||{})[k]||[],seen=[];[...sessOf(id)].reverse().forEach(x=>{const t=String(x.values[k]||'').trim();if(t&&!seen.includes(t)&&!hid.includes(t.toLowerCase()))seen.push(t)});return seen}
 function fillDD(inp){const dd=inp.parentElement.querySelector('.dd'),sh=ui.sheet;if(!dd||!sh)return;const typed=inp.value!==inp.dataset.orig,q=typed?inp.value.trim().toLowerCase():'',cur=inp.value.trim().toLowerCase();
  let list=recentText(sh.id,inp.dataset.dd).filter(t=>t.toLowerCase()!==cur);if(q)list=list.filter(t=>t.toLowerCase().includes(q));
  list=list.slice(0,6);dd.innerHTML=list.length?`<small>Recent</small>`+list.map(t=>`<button type="button" class="ddo" data-v="${esc(t)}">${esc(t)}</button>`).join(''):'';dd.classList.toggle('open',!!list.length)}
