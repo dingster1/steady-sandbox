@@ -303,6 +303,8 @@ textarea.tin{min-height:70px;resize:vertical}
 .gmini i.pre{background:none;box-shadow:inset 0 0 0 1px var(--fill)}
 .obbar{position:sticky;bottom:-28px;margin:14px -22px -28px;padding:10px 22px calc(18px + env(safe-area-inset-bottom));background:var(--bg);z-index:3}.obbar.on{box-shadow:0 -1px 0 var(--sep)}.obbar:not(.on){position:static}.obbar .primary{width:100%;margin:0}
 .obmore{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;background:none;border:0;padding:0 2px 6px;font:inherit;font-size:14px;color:var(--sub)}.obmore i{font-style:normal;color:var(--tint);font-weight:600}
+.fhk{font-style:normal;font-weight:400;color:var(--sub);font-size:13px}.stepper .ubtn{width:auto;height:auto;min-height:44px;min-width:44px;background:none;border:0;border-radius:0;font:inherit;font-size:16px;color:var(--tint);font-weight:600;padding:0 4px;white-space:nowrap}.ubtn i{font-style:normal}
+.ulog button{min-height:44px;min-width:44px;padding:5px 14px;font-size:15px}
 </style>
 </head>
 <body>
@@ -765,8 +767,9 @@ function metric(a){
   if(xs.length)
   return{label:`Estimated 1-rep max, ${ex}`,value:Math.round(xs[xs.length-1])+' '+wU(a),sub:`Up ${Math.round(xs[xs.length-1]-xs[0])} ${wU(a)} since your first logged session`,series:xs}}
  if(hasPieces(a)&&a.program&&ss.length&&focusPiece(a)){const f=focusPiece(a),xs=ss.map(s=>pcOf(s).find(e=>e.name===f)).filter(Boolean).map(e=>e.tempo);if(xs.length)return{label:`Practice tempo, ${f}`,value:xs[xs.length-1]+' bpm',sub:`Up ${xs[xs.length-1]-xs[0]} bpm. Goal is ${a.program.target} bpm.`,series:xs}}
- if(id==='espresso'&&ss.length){const v=ss[ss.length-1].values,ok=v.time>=a.target.timeLo&&v.time<=a.target.timeHi;
-  return{label:'Last shot',value:`1:${r1(v.yield/v.dose)} in ${v.time} s`,sub:(ok?'Inside your target window (1:2, 25 to 32 s).':'Outside your target window.')+' Line shows shot time.',series:ss.slice(-20).map(s=>+s.values.time||0)}}
+ if(id==='espresso'&&ss.length){const v=ss[ss.length-1].values,T=a.target,rt=+v.dose>0&&+v.yield>0?v.yield/v.dose:0,okT=v.time>=T.timeLo&&v.time<=T.timeHi,okR=!rt||(rt>=T.ratioLo&&rt<=T.ratioHi);
+  const why=[];if(rt&&rt<1)why.push(`You got less espresso out (${v.yield} g) than coffee in (${v.dose} g). Most shots give about twice the dose, so check those numbers.`);else if(rt&&!okR)why.push(`Ratio 1:${r1(rt)} is ${rt<T.ratioLo?'shorter':'longer'} than your 1:2 target.`);if(!okT)why.push(`${v.time} s is ${v.time<T.timeLo?'faster':'slower'} than ${T.timeLo} to ${T.timeHi} s.`);
+  return{label:'Last shot',value:rt?`${v.dose} g in, ${v.yield} g out, ${v.time} s`:`${v.time} s`,sub:(why.length?why.join(' '):`Ratio 1:${r1(rt)}. On target: about twice the coffee out as in, in ${T.timeLo} to ${T.timeHi} s.`)+' Line shows shot time.',series:ss.slice(-20).map(s=>+s.values.time||0)}}
  if(id==='reading'){const wk=ss.filter(s=>parse(s.date)>=addDays(NOW,-7));const p=wk.reduce((t,s)=>t+(+s.values.pages||0),0);
   return{label:'Pages in the last 7 days',value:p+' pages',sub:`${ss.length} reading days in 8 weeks`,series:ss.slice(-21).map(s=>+s.values.pages||0)}}
  const f=a.fields.find(f=>['integer','decimal','duration'].includes(f.type));
@@ -1252,7 +1255,7 @@ function control(f,v,color){
  if(f.type==='boolean')return`<div class="toggle">${[[true,'Yes'],[false,'Not today']].map(([b,l])=>`<button class="${val===b?'on':''}" style="${val===b?'background:'+color:''}" data-act="set" data-f="${f.key}" data-v="${b}">${l}</button>`).join('')}</div>`;
  if(f.timer&&ui.sheet&&ui.sheet.mode==='log'){const a=act(ui.sheet.id),S=T.shot&&T.shot.key===f.key,tg=shotTarget(a,f),v=val;
   const verdict=!S&&ui.sheet.shotDone===f.key&&tg?(v<tg.lo?`${v} s is fast. ${a.templateId==='espresso'?'Grind a little finer.':'Below your target.'}`:v>tg.hi?`${v} s is slow. ${a.templateId==='espresso'?'Grind a little coarser.':'Above your target.'}`:`${v} s, right in your ${tg.lo} to ${tg.hi} s window.`):'';
-  return`<div class="shot"><div class="shotv">${S?'':`<button data-act="step" data-f="${f.key}" data-d="-1" aria-label="One second less">−</button>`}<b id="shott"${!S&&v==null?' style="color:var(--sub);opacity:.55"':''}>${S?shotSec().toFixed(1):v??'0'}</b><small>s</small>${S?'':`<button data-act="step" data-f="${f.key}" data-d="1" aria-label="One second more">+</button>`}</div>
+  return`<div class="shot"><div class="shotv">${S?'':`<button data-act="step" data-f="${f.key}" data-d="-1" aria-label="One second less">−</button>`}<b id="shott"${!S&&v==null?' style="color:var(--sub);opacity:.55"':''}>${S?shotSec().toFixed(1):v??f.default??'0'}</b><small>s</small>${S?'':`<button data-act="step" data-f="${f.key}" data-d="1" aria-label="One second more">+</button>`}</div>
   <button class="shotb${S?' run':''}" data-act="${S?'shotstop':'shotgo'}" data-k="${f.key}">${S?'Stop':'Start shot'}</button></div>
   ${tg?`<div class="shotbar"><i style="left:${Math.min(100,tg.lo/45*100)}%;width:${(tg.hi-tg.lo)/45*100}%"></i>${S?'':`<em style="left:${Math.min(100,v/45*100)}%"></em>`}</div><small class="tgt">Target ${tg.lo} to ${tg.hi} s</small>`:''}
   ${verdict?`<p class="shotmsg${verdict.includes('right')?' ok':''}">${verdict}</p>`:''}
@@ -1260,7 +1263,7 @@ function control(f,v,color){
  if(f.key==='minutes'&&ui.sheet&&ui.sheet.v.pieces&&hasPieces(act(ui.sheet.id))){const L=ui.sheet.v.pieces.filter(e=>e.name);return`<div class="pctotal"><b>${pcMin(ui.sheet.v.pieces)} min</b><span>${L.length?'Sum of '+L.map(e=>`${esc(e.name)} ${e.minutes||0}`).join(' + '):'Adds up as you set time on each piece'}</span></div>`}
  if(f.key==='minutes'&&ui.sheet&&act(ui.sheet.id).templateId==='running'&&ui.sheet.v){const u=(act(ui.sheet.id).fields.find(x=>x.key==='distance')||{}).unit||'mi',p=paceOf(ui.sheet.v);return`<div class="stepper"><button data-act="step" data-f="minutes" data-d="-1" aria-label="Less time">−</button><input inputmode="decimal" data-in="minutes" value="${esc(val??'')}" placeholder="${f.default!=null?esc(f.default):'0'}" aria-label="Duration"><button data-act="step" data-f="minutes" data-d="1" aria-label="More time">+</button><span>min</span></div><p class="ratio" id="pace">${p?`Pace ${p} per ${u}`:'Pace shows once distance and time are in.'}</p>`}
  if(f.key==='yield'&&ui.sheet&&act(ui.sheet.id).templateId==='espresso'){const d0=+ui.sheet.v.dose,y0=+ui.sheet.v.yield;return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease yield">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder="${f.default!=null?esc(f.default):'0'}" aria-label="Yield"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase yield">+</button><span>g</span></div><p class="ratio" id="ratio">${ratioTxt(ui.sheet.v)}</p>`}
- if(['integer','decimal','duration'].includes(f.type))return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease ${esc(f.label)}">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder="${f.key==='distance'||f.optional?'':f.default!=null?esc(f.default):'0'}" aria-label="${esc(f.label)}${f.key==='distance'?', optional':''}"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase ${esc(f.label)}">+</button><span>${esc(ui.sheet&&ui.sheet.edit?unitOf(data.sessions.find(x=>x.id===ui.sheet.edit),f):f.unit||'')}</span></div>${f.key==='distance'?'<p class="fhint">Not sure? Leave it blank.</p>':''}`;
+ if(['integer','decimal','duration'].includes(f.type))return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease ${esc(f.label)}">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder="${f.key==='distance'||f.optional?'':f.default!=null?esc(f.default):'0'}" aria-label="${esc(f.label)}${f.key==='distance'?', optional':''}"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase ${esc(f.label)}">+</button>${f.key==='amount'&&UNITS[f.unit]&&ui.sheet&&!ui.sheet.edit?`<button class="ubtn" data-act="upick" data-f="${f.key}" aria-expanded="${ui.sheet.upick===f.key}" aria-label="Unit: ${esc(f.unit)}. Change unit">${esc(f.unit)} <i>⌄</i></button>`:`<span>${esc(ui.sheet&&ui.sheet.edit?unitOf(data.sessions.find(x=>x.id===ui.sheet.edit),f):f.unit||'')}</span>`}</div>${f.key==='amount'&&ui.sheet&&ui.sheet.upick===f.key?`<div class="uchips ulog" role="group" aria-label="Measured in">${LOG_UNITS.map(u=>`<button class="${f.unit===u?'on':''}" style="${f.unit===u?'background:var(--tintbg);color:#fff':''}" data-act="uset" data-f="${f.key}" data-v="${u}">${u}</button>`).join('')}</div><p class="fhint">Applies from now on. Earlier entries keep their own unit.</p>`:''}${f.key==='distance'?'<p class="fhint">Not sure? Leave it blank.</p>':''}`;
  if(f.type==='rating'){let h='';for(let i=f.min??1;i<=(f.max??5);i++)h+=`<button class="${val===i?'on':''}" style="${val===i?'background:'+color:''};min-width:44px" data-act="set" data-f="${f.key}" data-v="${i}">${i}</button>`;return`<div class="seg">${h}</div>`}
  if(f.type==='choice'&&f.multi){const S=Array.isArray(val)?val:val?[val]:[];return`<div class="seg">${f.options.map(o=>`<button class="${S.includes(o)?'on':''}" style="${S.includes(o)?'background:'+color:''}" data-act="setm" data-f="${f.key}" data-v="${esc(o)}" aria-pressed="${S.includes(o)}">${esc(o)}</button>`).join('')}</div>`}
  if(f.type==='choice')return`<div class="seg">${f.options.map(o=>`<button class="${val===o?'on':''}" style="${val===o?'background:'+color:''}" data-act="set" data-f="${f.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -1309,7 +1312,8 @@ function sheetHTML(){
  if(ui.min)return'';
  const a=act(sh.id),simp=isQuick(a)&&!sh.edit&&!sh.full,up=f=>!f.optional||f.main||f.key==='distance',main=a.fields.filter(f=>up(f)&&!f.hidden&&(!simp||f.type==='note')),opt=a.fields.filter(f=>!up(f)&&!f.hidden&&(!simp||f.type==='note'));
  const nf=x=>(+x).toLocaleString('en-US');const tgtTxt=f=>f.target?(f.target.lo!=null&&f.target.hi!=null?`Target ${nf(f.target.lo)} to ${nf(f.target.hi)}`:f.target.lo!=null?`Target ${nf(f.target.lo)} or more`:`Target ${nf(f.target.hi)} or less`)+(f.unit?' '+f.unit:''):'';
- const fld=f=>`<div class="field"><div class="fl"><span>${esc(f.label)}</span>${f.target?`<small class="tgt">${esc(tgtTxt(f))}</small>`:''}${a.program&&f.key==='tempo'?`<button class="linkb" data-act="tstep" data-id="${a.id}">Step: ${a.program.step==='mark'?'markings':'+'+a.program.step} ›</button>`:''}</div>${control(f,sh.v,a.color)}</div>`;
+ const FH={espresso:{dose:'ground coffee in',yield:'espresso out, weighed in the cup'}},fh=f=>(FH[a.templateId]||{})[f.key];
+ const fld=f=>`<div class="field"><div class="fl"><span>${esc(f.label)}${fh(f)?`<em class="fhk"> · ${esc(fh(f))}</em>`:''}</span>${f.target?`<small class="tgt">${esc(tgtTxt(f))}</small>`:''}${a.program&&f.key==='tempo'?`<button class="linkb" data-act="tstep" data-id="${a.id}">Step: ${a.program.step==='mark'?'markings':'+'+a.program.step} ›</button>`:''}</div>${control(f,sh.v,a.color)}</div>`;
  const qk=a.tier==='Quick',ed=!!sh.edit,es=ed&&data.sessions.find(x=>x.id===sh.edit);
  return`<div class="dim" data-act="${qk||ed?'close':'minimize'}"></div><div class="sheet${ui.sheet.fresh?' anim':''}" role="dialog" aria-label="Log ${esc(a.name)}"><div class="grab"></div>
  <div class="shead"><button data-act="${qk||ed?'close':'cancel'}">Cancel</button><div class="stt"><b>${ed?'Edit session':esc(a.name)}</b>${ed?`<small>${esc(a.name)} · ${sh.when?fmtWhen(sh.when):es?fmtDay(es.date):''}</small>`:sh.when?`<small>Logging for ${fmtWhen(sh.when)}</small>`:!isLive(a)&&!sh.live?'':`<small>Started ${clockOf(sh.startedAt)}${sh.live?'':` · <span data-elapsed>${fmtT(Date.now()-sh.startedAt)}</span>`}</small>`}</div>${sh.live?`<button data-act="livefin" style="font-weight:600" aria-label="Finish ${LIVE[a.templateId].word}">Finish</button>`:`<button data-act="${ed?'saveedit':'save'}" style="font-weight:600">${ed||qk||sh.liveDone?'Save':'Finish'}</button>`}</div>
@@ -1334,6 +1338,7 @@ function createHTML(){
 
 /* ---------- Units: conversions within the same kind (volume or weight), and a sensible +/- step for each ---------- */
 const UNITS={cups:['vol',236.588,.25],tbsp:['vol',14.787,.5],tsp:['vol',4.929,.5],'fl oz':['vol',29.574,.5],ml:['vol',1,10],g:['wt',1,5],oz:['wt',28.3495,.5],lb:['wt',453.592,.1],kg:['wt',1000,.05]};
+const LOG_UNITS=['cups','tbsp','g','oz','ml'];
 const UNIT_CHIPS=['cups','tbsp','tsp','fl oz','ml','g','oz','lb','kg'];
 const canConvert=(a,b)=>UNITS[a]&&UNITS[b]&&UNITS[a][0]===UNITS[b][0];
 const convert=(v,a,b)=>canConvert(a,b)?Math.round(v*UNITS[a][1]/UNITS[b][1]*100)/100:v;
@@ -1529,7 +1534,7 @@ function prsOf(a,v){if(!Array.isArray(v.workout))return[];const out=[];
   const prev=sessOf(a.id).flatMap(s=>wkOf(s).filter(z=>z.name===e.name).flatMap(z=>z.sets));if(!prev.length)return;
   const best=Math.max(...prev.map(sc)),top=e.sets.reduce((b,x)=>sc(x)>sc(b)?x:b,e.sets[0]||{});
   if(top&&sc(top)>best+1e-9)out.push(`${e.name} ${top.reps}${m==='t'?' s':''}${+top.weight?' × '+top.weight+' '+(a.fields.find(f=>f.type==='workout').unit||'lb'):''}`)});return out}
-const ratioTxt=v=>{const d0=+v.dose,y0=+v.yield;return d0>0&&y0>0?`Ratio 1:${r1(y0/d0)} (${d0} g in, ${y0} g out)${y0/d0<1.8?', on the short side':y0/d0>2.2?', on the long side':''}`:'The ratio shows here once dose and yield are in.'};
+const ratioTxt=v=>{const d0=+v.dose,y0=+v.yield;return d0>0&&y0>0?y0<d0?`Yield (${y0} g) is less than dose (${d0} g). Yield is the espresso in the cup, usually about twice the dose.`:`Ratio 1:${r1(y0/d0)} (${d0} g in, ${y0} g out)${y0/d0<1.8?', on the short side':y0/d0>2.2?', on the long side':''}`:'The ratio shows here once dose and yield are in.'};
 const paceOf=v=>{const d0=+v.distance,m=+v.minutes;if(!(d0>0&&m>0))return'';const p=m/d0,mm=Math.floor(p),ss=Math.round((p-mm)*60);return`${mm}:${String(ss===60?0:ss).padStart(2,'0')}`};
 function liveCalc(){const sh=ui.sheet;if(!sh||!sh.v)return;const r=document.getElementById('ratio');if(r)r.textContent=ratioTxt(sh.v);const pc=document.getElementById('pace');if(pc){const p=paceOf(sh.v),u=(act(sh.id).fields.find(f=>f.key==='distance')||{}).unit||'mi';pc.textContent=p?`Pace ${p} per ${u}`:'Pace shows once distance and time are in.'}}
 const DOSE_T=['Morning','Midday','Evening','Bedtime'];
@@ -1676,7 +1681,8 @@ function logSession(id,values,when){values=cleanVals(values);
  const tn=targetNote(a,values);if(tn&&ui.toast)ui.toast.msg+=' '+tn;
  if(a.templateId==='pills'&&values.dose){const low=[];medsAt(a,values.dose).forEach(m=>{if(m.left!=null&&m.left!==''){m.left=Math.max(0,+m.left-(m.count||1));if(m.left<=7)low.push(`${m.name} (${m.left} left)`)}});save();if(ui.toast){ui.toast.msg=`${values.dose} dose logged${pc?`, ${pc} of ${a.perDay} today`:''}.`+(low.length?` Running low: ${low.join(', ')}.`:'')}}
 }
-const num=(x,f)=>{const n=parseFloat(x);return isNaN(n)?0:(f&&f.type==='integer'?Math.round(n):r1(n))};
+const decOf=f=>!f?1:f.type==='integer'?0:String(f.step||'').includes('.')?Math.max(1,String(f.step).split('.')[1].length):1;
+const num=(x,f)=>{const n=parseFloat(x);if(isNaN(n))return 0;const k=10**decOf(f);return Math.round(n*k)/k};
 
 
 /* ================= New activity: one starting place, a short activity card, plain detail cards (F-29, docs/09) ================= */
@@ -1743,7 +1749,7 @@ function cardCreate(){const c=ui.card;c.err=null;const name=(c.name||'').trim();
  const a=act(ui.inspect);a.color=c.color;if(ctr){const fk=a.fields.find(f=>f.label===ctr.label);a.counterKey=fk&&fk.key;a.perDayWord=ctr.unit||'times';a.purpose=`${ctr.target} ${ctr.unit} a day, one tap at a time.`}
  if(wk&&!wk.coach){delete a.progress}save();return true}
 /* Unsaved changes: every editor remembers how it looked when it opened; leaving with changes asks first */
-const UIKEYS=new Set(['adv','preview','fresh','err','more','confirm','wexp','pexp','picker','pq','pi','focusPc','scrollTo','recovered','first']);
+const UIKEYS=new Set(['upick','adv','preview','fresh','err','more','confirm','wexp','pexp','picker','pq','pi','focusPc','scrollTo','recovered','first']);
 const edState=t=>{const o=t==='card'?(ui.card?{n:ui.card.name,g:ui.card.goal,p:ui.card.per,f:ui.card.fields,c:ui.card.cur}:null):t==='builder'?ui.builder:t==='med'?ui.med:t==='rem'?ui.rem:t==='goal'?ui.goal:t==='tstep'?ui.tstep:t==='sess'?(ui.sheet&&ui.sheet.edit?{v:ui.sheet.v,when:ui.sheet.when}:null):t==='create'?(ui.sheet&&ui.sheet.mode==='create'?ui.sheet:null):null;return o?JSON.stringify(o,(k,v)=>UIKEYS.has(k)?undefined:v):null};
 const EDITORS={card:['ccancel','this new activity'],builder:['bcancel','this activity'],med:['medcancel','this pill'],rem:['remcancel','this reminder'],goal:['goalcancel','this goal'],tstep:['tcancel','the tempo step'],sess:['close','this session'],create:['close','this activity']};
 function edSnap(){ui._snap=ui._snap||{};for(const t in EDITORS){const st=edState(t);if(st==null)delete ui._snap[t];else if(ui._snap[t]==null)ui._snap[t]=st}}
@@ -1779,6 +1785,11 @@ document.addEventListener('click',e=>{
   case'more':sh.more=true;break;
   case'set':{const f=act(sh.id).fields.find(x=>x.key===d.f);let v=d.v;if(f.type==='boolean')v=v==='true';if(f.type==='rating')v=+v;sh.v[d.f]=v;sh.pre.delete(d.f);
    if(act(sh.id).templateId==='strength'&&d.f==='exercise'){const prev=[...sessOf(sh.id)].reverse().find(s=>s.values.exercise===v);if(prev){sh.v.sets=clone(prev.values.sets);sh.prompt=`Prefilled from your last ${v}.`}}break}
+  case'upick':sh.upick=sh.upick===d.f?null:d.f;break;
+  case'uset':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f),from=f.unit;sh.upick=null;if(from===d.v)break;
+   sessOf(A.id).forEach(x=>{if(x.values[f.key]===undefined||x.values[f.key]===''||(x.values._u&&x.values._u[f.key]))return;x.values._u=x.values._u||{};x.values._u[f.key]=from});
+   f.unit=d.v;f.step=UNITS[d.v][2];f.default=canConvert(from,d.v)?convert(+f.default||1,from,d.v):d.v==='g'?50:d.v==='ml'?100:1;
+   if(sh.v[f.key]!=null&&sh.v[f.key]!==''){if(canConvert(from,d.v))sh.v[f.key]=num(convert(+sh.v[f.key],from,d.v),f);else{delete sh.v[f.key]}}sh.pre.delete(f.key);save();break}
   case'step':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f);if(A.program&&d.f==='tempo'){sh.v.tempo=Math.max(20,tempoMove(A,+sh.v.tempo||0,+d.d));sh.pre.delete('tempo');break}sh.v[d.f]=Math.max(0,num((sh.v[d.f]==null||sh.v[d.f]===''?(f.default??0):+sh.v[d.f])+(sh.v[d.f]==null||sh.v[d.f]===''?0:(+d.d)*(f.step||1)),f));sh.pre.delete(d.f);break}
   case'sstep':{const S=d.e!==undefined?sh.v.workout[+d.e].sets:sh.v.sets,x=S[+d.i];x[d.c]=Math.max(0,x[d.c]+(+d.d)*(d.c==='weight'?wInc(act(sh.id)):1));break}
   case'addset':{const s=d.e!==undefined?sh.v.workout[+d.e].sets:sh.v.sets;s.push(clone(s[s.length-1]||{reps:5,weight:45}));break}
@@ -2035,7 +2046,10 @@ document.addEventListener('click',e=>{
  render();
 });
 document.addEventListener('input',e=>{
- const t=e.target,sh=ui.sheet,b=ui.builder;if(t.dataset.in!==undefined)setTimeout(liveCalc,0);
+ const t=e.target,sh=ui.sheet,b=ui.builder;
+ {const im=t.getAttribute&&t.getAttribute('inputmode');if(im==='numeric'||im==='decimal'){const f=sh&&t.dataset.in?act(sh.id).fields.find(x=>x.key===t.dataset.in):null,dp=im==='numeric'?0:f?decOf(f):2;
+   let v=t.value.replace(',','.').replace(/[^\d.]/g,'');const i=v.indexOf('.');if(i>=0)v=dp?v.slice(0,i+1)+v.slice(i+1).replace(/\./g,'').slice(0,dp):v.slice(0,i);if(v!==t.value)t.value=v}}
+ if(t.dataset.in!==undefined)setTimeout(liveCalc,0);
  if(sh&&sh.v&&sh.v.pieces){if(t.dataset.pn!==undefined){sh.v.pieces[+t.dataset.pn].name=t.value;saveDraft&&saveDraft();return}if(t.dataset.pin!==undefined){sh.v.pieces[+t.dataset.pin][t.dataset.c]=Math.max(0,parseInt(t.value)||0);if(t.dataset.c==='minutes'){sh.v.minutes=pcMin(sh.v.pieces);const el=document.querySelector('.pctotal b'),sp=document.querySelector('.pctotal span');if(el)el.textContent=sh.v.minutes+' min';const L=sh.v.pieces.filter(e=>e.name);if(sp&&L.length)sp.textContent='Sum of '+L.map(e=>`${e.name} ${e.minutes||0}`).join(' + ')}return}}
  if(ui.page&&t.dataset.fb!==undefined){ui.page.text=t.value;if(ui.page.err&&t.value.trim().length>=5){ui.page.err='';const e=document.querySelector('.fberr');if(e)e.remove()}return}
  if(ui.rem&&t.dataset.rt!==undefined){if(t.value)ui.rem.list[+t.dataset.rt].t=t.value;return}
@@ -2100,7 +2114,8 @@ function recentText(id,k){const seen=[];[...sessOf(id)].reverse().forEach(x=>{co
 function fillDD(inp){const dd=inp.parentElement.querySelector('.dd'),sh=ui.sheet;if(!dd||!sh)return;const typed=inp.value!==inp.dataset.orig,q=typed?inp.value.trim().toLowerCase():'',cur=inp.value.trim().toLowerCase();
  let list=recentText(sh.id,inp.dataset.dd).filter(t=>t.toLowerCase()!==cur);if(q)list=list.filter(t=>t.toLowerCase().includes(q));
  list=list.slice(0,6);dd.innerHTML=list.length?`<small>Recent</small>`+list.map(t=>`<button type="button" class="ddo" data-v="${esc(t)}">${esc(t)}</button>`).join(''):'';dd.classList.toggle('open',!!list.length)}
-document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.dd){e.target.dataset.orig=e.target.value;fillDD(e.target)}});
+document.addEventListener('focusin',e=>{const ft=e.target;if(ft.tagName==='INPUT'&&ft.getAttribute('inputmode')&&ft.value)setTimeout(()=>{try{ft.select();ft.setSelectionRange(0,ft.value.length)}catch(_){}} ,0);
+if(e.target.dataset&&e.target.dataset.dd){e.target.dataset.orig=e.target.value;fillDD(e.target)}});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.dd){const dd=e.target.parentElement.querySelector('.dd');setTimeout(()=>dd&&dd.classList.remove('open'),120)}});
 document.addEventListener('pointerdown',e=>{const o=e.target.closest('.ddo');if(!o)return;e.preventDefault();const inp=o.closest('.ddw').querySelector('input'),sh=ui.sheet;
  inp.value=o.dataset.v;if(sh){sh.v[inp.dataset.in]=o.dataset.v;saveDraft()}o.closest('.dd').classList.remove('open');inp.blur();suppressClick=true;setTimeout(()=>suppressClick=false,300)},true);
