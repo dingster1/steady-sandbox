@@ -381,7 +381,7 @@ const TEMPLATES={
           {key:'flavor',label:'How it tasted',type:'choice',options:['Sour','Balanced','Bitter']},
           {key:'taste',label:'Overall, 1 to 5',type:'rating',min:1,max:5,optional:true},
           {key:'note',label:'Tasting note',type:'note',optional:true}]},
- running:{id:'running',verb:'Log a run',name:'Running',cat:'Fitness',tags:['cardio','run','jog','distance'],tier:'Structured',color:'#9f6a15',glyph:'R',schedule:{type:'weekly',times:3},
+ running:{id:'running',verb:'Log a run',name:'Running',cat:'Fitness',tags:['cardio','run','jog','distance'],tier:'Structured',color:'#6b4fa8',glyph:'R',schedule:{type:'weekly',times:3},
   purpose:'Build an easy aerobic base.',
   fields:[{key:'distance',label:'Distance',type:'decimal',unit:'mi',step:.5,default:3},
           {key:'minutes',label:'Duration',type:'duration',unit:'min',step:1,default:30},
@@ -395,7 +395,7 @@ const TEMPLATES={
           {key:'ridetype',label:'Kind of ride',type:'choice',options:['Outdoor','Indoor','Commute'],optional:true,main:true,prefill:true},
           {key:'effort',label:'Perceived effort',type:'rating',min:1,max:5,optional:true},
           {key:'note',label:'Note',type:'note',optional:true}]},
- puppy:{id:'puppy',verb:'Log a meal',name:'Puppy Meals',cat:'Pets',tags:['dog','feeding','food','vet'],tier:'Structured',color:'#a9651a',glyph:'P',schedule:{type:'daily'},perDay:3,perDayWord:'meals',
+ puppy:{id:'puppy',verb:'Log a meal',name:'Puppy Meals',cat:'Pets',tags:['dog','feeding','food','vet'],tier:'Structured',color:'#b3541e',glyph:'P',schedule:{type:'daily'},perDay:3,perDayWord:'meals',
   purpose:'Log every meal so you and your vet can see how your puppy is eating and growing.',
   fields:[{key:'meal',label:'Meal',type:'choice',options:['Breakfast','Lunch','Dinner','Snack']},
           {key:'food',label:'Food',type:'text',prefill:true},
@@ -2125,7 +2125,7 @@ setInterval(()=>{if(ui.sheet&&ui.sheet.startedAt)document.querySelectorAll('[dat
 $('clock').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/,'');
 if(FIRSTQ&&!data.activities.length&&!P().onboarded)ui.ob={step:0,sel:[],modes:{},fresh:true};
 /* Refinement: five activity colors were darkened slightly so white text on them meets WCAG AA (4.5:1). Saved activities follow. */
-const COLFIX={"#1f8a8a": "#1d8080", "#3f7fb5": "#3c79ac", "#4f8a3a": "#4a8136", "#c2741e": "#a9651a", "#d08a1c": "#9f6a15"};data.activities.forEach(a=>{if(COLFIX[a.color])a.color=COLFIX[a.color]});
+const COLFIX={"#1f8a8a": "#1d8080", "#3f7fb5": "#3c79ac", "#4f8a3a": "#4a8136", "#c2741e": "#a9651a", "#d08a1c": "#9f6a15"};data.activities.forEach(a=>{if(COLFIX[a.color])a.color=COLFIX[a.color];if(a.templateId==='running'&&a.color==='#9f6a15')a.color='#6b4fa8';if(a.templateId==='puppy'&&a.color==='#a9651a')a.color='#b3541e'}); /* Running and Puppy Meals also moved away from Espresso's brown so the featured seven are easy to tell apart */
 try{applyTS()}catch(e){}
 try{hkSync()}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{if(hkSync())render()}catch(e){}}});
