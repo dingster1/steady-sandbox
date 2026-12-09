@@ -299,6 +299,8 @@ textarea.tin{min-height:70px;resize:vertical}
 .shead b{flex:1 1 auto}.srow>span:first-child{flex:1 1 60%}
 .alert.rem{width:340px}.rdays{flex-wrap:wrap}.rdays .ronce{flex:1 0 100%}.stepper button{min-width:44px;flex:none}.rdays .ronce,.pkg button{min-width:44px}.calnav button{flex:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.grow.lab.mon span{justify-self:start;align-items:flex-start;display:block;margin-top:4px}
+.gmini i.pre{background:none;box-shadow:inset 0 0 0 1px var(--fill)}
 </style>
 </head>
 <body>
@@ -817,6 +819,12 @@ function cells(spec,start,fill,tap,met){
 }
 const LETTERS='SMTWTFS';
 const fmtMD=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+/* Month names under the column where each month begins (F-72). Months are 4 or 5 week-columns apart because a month is not a whole number of weeks.
+   The first column is labeled too when the next month starts at least 3 columns later. */
+function monthCols(spec){const L=[],W=spec.weeks,nm=d=>d.toLocaleDateString('en-US',{month:'short'});
+ for(let w=0;w<W;w++){const ws=addDays(spec.first,7*w);for(let d=0;d<7;d++){const x=addDays(ws,d);if(x.getDate()===1){L.push({w,t:nm(x)});break}}}
+ if(!L.length||L[0].w>=3)L.unshift({w:0,t:nm(spec.first)});
+ return L.filter(o=>o.w<=W-2||W<3)}
 /* Week grid: day letters on the left, optional goal checks on top, a few evenly spaced week-start dates below */
 function weekGrid(spec,start,fill,o={}){
  const W=spec.weeks,cols=`grid-template-columns:var(--lw) repeat(${W},minmax(0,1fr))`,met=o.met;
@@ -827,15 +835,15 @@ function weekGrid(spec,start,fill,o={}){
  const n=o.labels||0,pos=[];for(let i=0;i<n;i++)pos.push(Math.round((i+.5)*W/n-.5));
  const checks=met?`<div class="grow chk${o.cls==='gmini'?' sm':''}" style="${cols}">${Array.from({length:W},(_,w)=>met(addDays(spec.first,7*w))?`<span style="grid-column:${w+2}" aria-label="Goal met">✓</span>`:'').join('')}</div>`:'';
  const md=d=>`${d.getMonth()+1}-${d.getDate()}`;
- return`<div class="wg" style="--gg:${gg}px;--lw:${lw}px">${checks}<div class="grid g${W} ${o.cls||''}" style="${cols}" aria-label="${esc(o.label||'')}">${[...LETTERS].map(x=>`<b class="dl">${x}</b>`).join('')}${cells(spec,start,fill,o.tap)}</div>${n?`<div class="grow lab" style="${cols}">${pos.map(w=>`<span style="grid-column:${w+2}"><i></i>${md(addDays(spec.first,7*w))}</span>`).join('')}</div>`:''}</div>`;
+ return`<div class="wg" style="--gg:${gg}px;--lw:${lw}px">${checks}<div class="grid g${W} ${o.cls||''}" style="${cols}" aria-label="${esc(o.label||'')}">${[...LETTERS].map(x=>`<b class="dl">${x}</b>`).join('')}${cells(spec,start,fill,o.tap)}</div>${n?`<div class="grow lab mon" style="${cols}" aria-hidden="true">${monthCols(spec).map(o=>`<span style="grid-column:${o.w+2} / span 3">${o.t}</span>`).join('')}</div>`:''}</div>`;
 }
 const goalText=a=>a.schedule.type==='daily'?'Every day':`${a.schedule.times} day${a.schedule.times>1?'s':''} a week`;
 function weekMet(a){const days=daysOf(a.id);return ws=>{if(a.schedule.type==='daily'){for(let i=0;i<7;i++)if(!days.has(key(addDays(ws,i))))return false;return true}return weekCount(days,ws)>=a.schedule.times}}
 function gridHTML(spec,start,fill,label,tap,met){return weekGrid(spec,start,fill,{label,tap,met,labels:3,checks:true,gap:4})}
-/* Compact grid for the Progress overview: fixed small squares, 26 weeks across, filled left to right until it rolls */
+/* Compact grid for the Progress overview (F-72): always the last 24 weeks with this week in the last column, so today sits at the
+   right edge and every card shares the same weeks. Weeks before an activity existed are drawn as outlines. */
 const MINI=24;
-function miniSpec(start){const cols=Math.round((weekStart(NOW)-weekStart(parse(start)))/(7*DAY))+1;
- return cols<=MINI?{weeks:MINI,first:weekStart(parse(start)),label:`Week ${cols} since you started`}:{weeks:MINI,first:addDays(weekStart(NOW),-7*(MINI-1)),label:'Last 24 weeks'}}
+function miniSpec(start){return{weeks:MINI,first:addDays(weekStart(NOW),-7*(MINI-1)),label:'Last 24 weeks'}}
 const miniHTML=(sp,st,fill,met)=>weekGrid(sp,st,fill,{label:sp.label,met,labels:4,gap:2,cls:'gmini'});
 function heat(a){const st=startOf(a),sp=gridSpec(st);return{label:sp.label,html:gridHTML(sp,st,dayFill(a),sp.label,a.id,weekMet(a))}}
 function overall(as=data.activities){
