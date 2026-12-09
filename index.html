@@ -173,7 +173,7 @@ body.dragging,body.dragging *{user-select:none!important;-webkit-user-select:non
 .pkrow b{display:block;font-weight:500;font-size:16px}.pkrow small{color:var(--sub);font-size:12.5px}.pkrow i{font-style:normal;color:var(--tint);font-weight:700}.pkrow.on b{color:var(--tint)}
 .sugg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 6px}.sugg span{font-size:12.5px;color:var(--sub);width:100%}.sugg button{border:0;border-radius:99px;padding:7px 12px;min-height:36px;background:color-mix(in srgb,var(--tint) 14%,var(--card));color:var(--tint);font-weight:600;font-size:14px}
 .pkempty{color:var(--sub);padding:14px 2px}
-.whenf .tin{font-size:16px;min-height:44px}.linkb{background:none;border:0;color:var(--tint);font-size:14px;padding:0;min-height:24px}
+.whenf .tin{font-size:19px;font-weight:600;min-height:54px;width:100%;-webkit-appearance:none;appearance:none;text-align:center}.whenf .tin::-webkit-date-and-time-value{text-align:center}.linkb{background:none;border:0;color:var(--tint);font-size:14px;padding:0;min-height:24px}
 .bsheet{max-height:94%}
 .bfr{border-top:1px solid var(--sep);padding:10px 0}.bfr:first-of-type{border-top:0}.bfr.hid{opacity:.6}
 .bft{display:flex;align-items:center;gap:8px}.bin{flex:1;min-width:0;border:0;background:var(--fill);border-radius:10px;padding:9px 11px;font-size:16px}.bin.sm{display:block;width:100%;margin-top:8px;font-size:15px}
@@ -1312,7 +1312,7 @@ function sheetHTML(){
  const sh=ui.sheet;
  if(sh.mode==='create')return createHTML();
  if(ui.min)return'';
- const a=act(sh.id),simp=isQuick(a)&&!sh.edit&&!sh.full,up=f=>!f.optional||f.main||f.key==='distance',main=a.fields.filter(f=>up(f)&&!f.hidden&&(!simp||f.type==='note')),opt=a.fields.filter(f=>!up(f)&&!f.hidden&&(!simp||f.type==='note'));
+ const a=act(sh.id),simp=isQuick(a)&&!sh.edit&&!sh.full,few=a.fields.filter(f=>!f.hidden&&f.type!=='note').length<=3,up=f=>!f.optional||f.main||f.key==='distance'||(few&&f.type!=='note'),main=a.fields.filter(f=>up(f)&&!f.hidden&&(!simp||f.type==='note')),opt=a.fields.filter(f=>!up(f)&&!f.hidden&&(!simp||f.type==='note'));
  const nf=x=>(+x).toLocaleString('en-US');const tgtTxt=f=>f.target?(f.target.lo!=null&&f.target.hi!=null?`Target ${nf(f.target.lo)} to ${nf(f.target.hi)}`:f.target.lo!=null?`Target ${nf(f.target.lo)} or more`:`Target ${nf(f.target.hi)} or less`)+(f.unit?' '+f.unit:''):'';
  const FH={espresso:{dose:'ground coffee in',yield:'espresso out, weighed in the cup'}},fh=f=>(FH[a.templateId]||{})[f.key];
  const fld=f=>`<div class="field"><div class="fl"><span>${esc(f.label)}${fh(f)?`<em class="fhk"> · ${esc(fh(f))}</em>`:''}</span>${f.target?`<small class="tgt">${esc(tgtTxt(f))}</small>`:''}${a.program&&f.key==='tempo'?`<button class="linkb" data-act="tstep" data-id="${a.id}">Step: ${a.program.step==='mark'?'markings':'+'+a.program.step} ›</button>`:''}</div>${control(f,sh.v,a.color)}</div>`;
@@ -2121,7 +2121,7 @@ function recentChips(f,val){const sh=ui.sheet;if(!sh)return'';const cur=String(v
 function recentText(id,k){const hid=((act(id)||{}).hid||{})[k]||[],seen=[];[...sessOf(id)].reverse().forEach(x=>{const t=String(x.values[k]||'').trim();if(t&&!seen.includes(t)&&!hid.includes(t.toLowerCase()))seen.push(t)});return seen}
 function fillDD(inp){const dd=inp.parentElement.querySelector('.dd'),sh=ui.sheet;if(!dd||!sh)return;const typed=inp.value!==inp.dataset.orig,q=typed?inp.value.trim().toLowerCase():'',cur=inp.value.trim().toLowerCase();
  let list=recentText(sh.id,inp.dataset.dd).filter(t=>t.toLowerCase()!==cur);if(q)list=list.filter(t=>t.toLowerCase().includes(q));
- list=list.slice(0,6);dd.innerHTML=list.length?`<small>Recent</small>`+list.map(t=>`<button type="button" class="ddo" data-v="${esc(t)}">${esc(t)}</button>`).join(''):'';dd.classList.toggle('open',!!list.length)}
+ list=list.slice(0,40);dd.innerHTML=list.length?`<small>Recent</small>`+list.map(t=>`<button type="button" class="ddo" data-v="${esc(t)}">${esc(t)}</button>`).join(''):'';dd.classList.toggle('open',!!list.length)}
 document.addEventListener('focusin',e=>{const ft=e.target;if(ft.tagName==='INPUT'&&ft.getAttribute('inputmode')&&ft.value)setTimeout(()=>{try{ft.select();ft.setSelectionRange(0,ft.value.length)}catch(_){}} ,0);
 if(e.target.dataset&&e.target.dataset.dd){e.target.dataset.orig=e.target.value;fillDD(e.target)}});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.dd){const dd=e.target.parentElement.querySelector('.dd');setTimeout(()=>dd&&dd.classList.remove('open'),120)}});
