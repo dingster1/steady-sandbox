@@ -504,7 +504,7 @@ function instantiate(t,id,created){const a=clone(t);a.templateId=t.id;a.id=id||t
 /* D-077 Launch mode: show the app the way version 1 ships. f = featured, h = held back for a later release, anything else = found by search.
    Nothing is removed: every activity stays in TEMPLATES and in the tests (the tests open the page with ?all=1). Swift: a 'released' flag on each catalog entry. */
 const REL={espresso:'f',drums:'f',puppy:'f',walking:'f',running:'f',cycling:'f',strength:'h',calisthenics:'h',pills:'h'},FEAT=['espresso','drums','puppy','walking','running','cycling'];
-const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search);
+const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search),QUIETQ=/[?&]quiet=1/.test(location.search); /* quiet: tests switch off the delayed 'Enjoying Steady?' prompt, which fires on streak milestones and so depends on the date */
 const launch=()=>{const v=data&&data.prefs&&data.prefs.launch;return v!==undefined?!!v:!ALLQ};
 const tplShown=q=>!launch()?Object.values(TEMPLATES):q?Object.values(TEMPLATES).filter(t=>REL[t.id]!=='h').sort((x,y)=>(REL[x.id]==='f'?0:1)-(REL[y.id]==='f'?0:1)):FEAT.map(k=>TEMPLATES[k]);
 function seedLaunch(){const base=seed(),keep=['espresso','puppy','walking'],by={};base.activities.forEach(a=>by[a.id]=a);
@@ -1617,7 +1617,7 @@ function logSession(id,values,when){values=cleanVals(values);
  const a=act(id),before=streak(a).n,at=when?new Date(when).getTime():Date.now();
  const s={id:'s'+Date.now(),activityId:id,date:key(new Date(at)),at,values};data.sessions.push(s);save();
  const after=streak(a);
- if(!P().rated&&a.remAsked&&after.n>before&&MILES[a.schedule.type==='daily'?'daily':'weekly'].includes(after.n))setTimeout(()=>{if(!ui.rem&&!ui.sheet){ui.enjoy='ask';render()}},900);
+ if(!QUIETQ&&!P().rated&&a.remAsked&&after.n>before&&MILES[a.schedule.type==='daily'?'daily':'weekly'].includes(after.n))setTimeout(()=>{if(!ui.rem&&!ui.sheet){ui.enjoy='ask';render()}},900);
  const pc=a.perDay>1&&s.date===TODAY?todayCount(a):0;
  toast(when&&s.date!==TODAY?`Logged for ${fmtDay(s.date)}.`:pc&&pc<a.perDay?`${pc} of ${a.perDay} ${a.perDayWord||'times'} logged today.`:pc===a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} logged today. ${after.n} ${after.unit} in a row.`:before===0&&sessOf(id).length>1?'Welcome back. Every session counts.':`Logged. ${after.n} ${after.unit}${a.schedule.type==='weekly'?' on target':' in a row'}.`,s.id);
  const tn=targetNote(a,values);if(tn&&ui.toast)ui.toast.msg+=' '+tn;
