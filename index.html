@@ -503,11 +503,11 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 function instantiate(t,id,created){const a=clone(t);a.templateId=t.id;a.id=id||t.id;a.created=created||TODAY;return a}
 /* D-077 Launch mode: show the app the way version 1 ships. f = featured, h = held back for a later release, anything else = found by search.
    Nothing is removed: every activity stays in TEMPLATES and in the tests (the tests open the page with ?all=1). Swift: a 'released' flag on each catalog entry. */
-const REL={espresso:'f',drums:'f',puppy:'f',walking:'f',running:'f',cycling:'f',strength:'h',calisthenics:'h',pills:'h'},FEAT=['espresso','drums','puppy','walking','running','cycling'];
+const REL={espresso:'f',drums:'f',puppy:'f',reading:'f',walking:'f',running:'f',cycling:'f',strength:'h',calisthenics:'h',pills:'h'},FEAT=['espresso','drums','puppy','reading','walking','running','cycling'];
 const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search),QUIETQ=/[?&]quiet=1/.test(location.search); /* quiet: tests switch off the delayed 'Enjoying Steady?' prompt, which fires on streak milestones and so depends on the date */
 const launch=()=>{const v=data&&data.prefs&&data.prefs.launch;return v!==undefined?!!v:!ALLQ};
 const tplShown=q=>!launch()?Object.values(TEMPLATES):q?Object.values(TEMPLATES).filter(t=>REL[t.id]!=='h').sort((x,y)=>(REL[x.id]==='f'?0:1)-(REL[y.id]==='f'?0:1)):FEAT.map(k=>TEMPLATES[k]);
-function seedLaunch(){const base=seed(),keep=['espresso','puppy','walking'],by={};base.activities.forEach(a=>by[a.id]=a);
+function seedLaunch(){const base=seed(),keep=['espresso','puppy','reading','walking'],by={};base.activities.forEach(a=>by[a.id]=a);
  const ses=base.sessions.filter(x=>keep.includes(x.activityId));let s=53,n=0;const q=()=>(s=(s*16807)%2147483647)/2147483647,add=(id,k,v,h)=>{const t=parse(k);t.setHours(h,10+n%40,0,0);ses.push({id:'L'+(n++),activityId:id,date:k,at:t.getTime(),values:v})};
  /* two bags of beans, so each has its own best shot */
  ses.forEach(x=>{if(x.activityId==='espresso'&&parse(x.date)<addDays(NOW,-24))x.values.beans='Colombia Huila'});
@@ -517,7 +517,7 @@ function seedLaunch(){const base=seed(),keep=['espresso','puppy','walking'],by={
    add('drums',k,{pieces:pcs,minutes:pcs.reduce((t,e)=>t+e.minutes,0),kit:'Practice pad',note:''},19)}
   if(i<=27&&[2,4,6].includes(dow)&&q()>.2){const di=Math.round((2.4+q()*2)*10)/10;add('running',k,{distance:di,minutes:Math.round(di*(9.8-w*.1)),runtype:dow===6?'Long':'Easy',effort:3,note:''},7)}
   if(i<=27&&[0,3].includes(dow)&&q()>.25){const m=40+Math.round(q()*4)*5;add('cycling',k,{minutes:m,distance:Math.round(m/4.1*10)/10,ridetype:'Outdoor',effort:3,note:''},17)}}
- return{activities:[by.espresso,dr,by.puppy,by.walking,ru,cy],sessions:ses,span:base.span,demoVer:6}}
+ return{activities:[by.espresso,dr,by.puppy,by.reading,by.walking,ru,cy],sessions:ses,span:base.span,demoVer:6}}
 function seed(span=56){
  let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
  const acts=['reading','strength','music','espresso'].map(t=>instantiate(TEMPLATES[t],null,key(addDays(NOW,-(span-1)))));
@@ -1084,7 +1084,7 @@ function onboardHTML(){const o=ui.ob;
   <button class="primary" style="background:var(--tint)" data-act="obnext">Get started</button></div>`;
  const T=Object.values(TEMPLATES),n=o.sel.length;
  return`<div class="ob${fa}"><div class="obh"><button class="linkb" data-act="obback">‹ Back</button></div><b class="obq">${launch()?'What do you want to start with?':'What do you want to keep up?'}</b><p class="obsub">${launch()?'Pick one to start. You can add more any time.':`Pick up to ${FREE_MAX} to start. You can change, rename or add more any time.`}</p>
-  <input class="tin obsearch" data-obq value="${esc(o.q||'')}" placeholder="${launch()?'Search for more: guitar, reading, meditation':'Search: coffee, gym, piano, vitamins'}" aria-label="Search templates" autocomplete="off">
+  <input class="tin obsearch" data-obq value="${esc(o.q||'')}" placeholder="${launch()?'Search for more: guitar, piano, meditation':'Search: coffee, gym, piano, vitamins'}" aria-label="Search templates" autocomplete="off">
   <div id="obgrid">${obGrid()}</div>
   ${n?`<div class="obpicks"><b>Your picks</b>${o.sel.map(id=>{const t=TEMPLATES[id],ms=modesFor(t),cur=o.modes[id]||modeOf({...t,templateId:id});return`<div class="obpick"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><div><b>${esc(t.name)}</b><div class="seg">${ms.map(m=>`<button class="${cur===m?'on':''}" style="${cur===m?'background:var(--tint)':''}" data-act="obmode" data-id="${id}" data-v="${m}">${MODE_TAG[m]}</button>`).join('')}</div><small>${esc(styleText(t,cur)[1])}</small>${goalPick((o.goal||{})[id]||goalOf(t),'obgoal',id,(o.per||{})[id]||t.perDay||1)}${t.perDay>1?`<div class="seg obper"><span>${esc(t.perDayWord||'times')} a day</span>${[2,3,4].map(k=>`<button class="${((o.per||{})[id]||t.perDay)===k?'on':''}" style="${((o.per||{})[id]||t.perDay)===k?'background:var(--tint)':''}" data-act="obper" data-id="${id}" data-v="${k}">${k}</button>`).join('')}</div>`:''}</div></div>`}).join('')}</div>`:''}
   ${o.err?`<p class="fberr" style="text-align:center">${o.err}</p>`:''}
@@ -1094,7 +1094,7 @@ function obGrid(){const o=ui.ob,q=norm(o.q||''),T=tplShown(q).filter(t=>!q||norm
  if(!T.length)return`<p class="hint">No template matches. Pick “create your own” below.</p>`;
  return cats.map(c=>`${c?`<p class="obcat">${esc(c)}</p>`:''}<div class="obgrid">${T.filter(t=>!c||t.cat===c).map(t=>`<button class="obcard${o.sel.includes(t.id)?' on':''}" data-act="obpick" data-v="${t.id}" aria-pressed="${o.sel.includes(t.id)}"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><b>${esc(t.name)}</b><small>${o.sel.includes(t.id)?esc(MODE_TAG[o.modes[t.id]||modeOf({...t,templateId:t.id})]):esc(t.purpose.split('.')[0])}</small>${o.sel.includes(t.id)?'<em>✓</em>':''}</button>`).join('')}</div>`).join('')}
 const sampleBar=()=>data.sessions.length<15&&data.activities.length?`<button class="samplebar" data-act="demodata">Sandbox only: load sample activities with weeks of history ›</button>`:'';
-function emptyToday(){return`<div class="empty"><b>Start your first activity</b><p>${launch()?'Pick a ready-made activity like Espresso, Drum Practice or Walking, or build your own.':'Pick a template like Read, Strength or Guitar Practice, or build your own.'} Logging takes a few seconds.</p><button class="primary" style="background:var(--tint)" data-act="tab" data-v="programs">Choose a template</button><button class="linkb" style="margin-top:8px" data-act="build">Create your own</button><button class="linkb" style="margin-top:14px;display:block;width:100%;color:var(--sub);font-size:13px" data-act="demodata">Sandbox only: load sample activities</button></div>`}
+function emptyToday(){return`<div class="empty"><b>Start your first activity</b><p>${launch()?'Pick a ready-made activity like Espresso, Reading or Walking, or build your own.':'Pick a template like Read, Strength or Guitar Practice, or build your own.'} Logging takes a few seconds.</p><button class="primary" style="background:var(--tint)" data-act="tab" data-v="programs">Choose a template</button><button class="linkb" style="margin-top:8px" data-act="build">Create your own</button><button class="linkb" style="margin-top:14px;display:block;width:100%;color:var(--sub);font-size:13px" data-act="demodata">Sandbox only: load sample activities</button></div>`}
 function settings(){
  const st=P().notif||'unknown',rows=[['iCloud sync','On, up to date'],['Account','None needed'],['Ads and tracking','Never'],['Appearance','Match iPhone']];
  const as=data.activities;
@@ -1637,7 +1637,7 @@ function tplMatches(q){q=norm(q||'');if(!q)return[];return tplShown(q).filter(t=
 function npList(){const q=(ui.np.q||'').trim(),M=tplMatches(q),strong=M.filter(t=>norm(t.name).startsWith(norm(q))||norm(q).startsWith(norm(t.name).split(' ')[0]));
  const tRow=t=>`<button class="nprow" data-act="add" data-id="${t.id}"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><span><b>${esc(t.name)}</b><small>Template · ${esc(t.purpose.split('.')[0])}</small></span><em>›</em></button>`;
  const create=`<button class="nprow npcreate" data-act="npcreate"><span class="ic" style="background:var(--tint)">+</span><span><b>${q?`Create “${esc(cap1(q))}”`:'Create your own'}</b><small>${q?'Your own activity, set up in a few taps':'Name it, pick how often, done'}</small></span><em>›</em></button>`;
- if(!q&&launch())return create+`<p class="obcat">Ready-made</p>${tplShown('').map(tRow).join('')}<p class="hint" style="text-align:left;margin:10px 2px">Looking for something else? Type it above: guitar, reading, meditation, golf…</p>`;
+ if(!q&&launch())return create+`<p class="obcat">Ready-made</p>${tplShown('').map(tRow).join('')}<p class="hint" style="text-align:left;margin:10px 2px">Looking for something else? Type it above: guitar, piano, meditation, golf…</p>`;
  if(!q){const T=Object.values(TEMPLATES),cats=[...new Set(T.map(t=>t.cat))];return create+cats.map(c=>`<p class="obcat">${esc(c)}</p>${T.filter(t=>t.cat===c).map(tRow).join('')}`).join('')}
  const rest=M.filter(t=>!strong.includes(t));
  return strong.map(tRow).join('')+create+(rest.length?`<p class="obcat">Templates that match</p>${rest.map(tRow).join('')}`:'')}
