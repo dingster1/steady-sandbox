@@ -289,7 +289,7 @@ textarea.tin{min-height:70px;resize:vertical}
 .topedit{min-width:44px}.rdays button,.rquick button,.rpchips button,.pkg button,.sortb,.asum,.rtime{min-height:44px}.rquick button{height:auto}.rdays button{height:44px}
 .calnav button{width:44px;height:44px}
 .rpd.on{color:#0a3d1c}
-.cn{position:relative;display:flex;align-items:center;justify-content:center}.cmon{top:-3px;font-size:10px}
+.cn{position:relative;display:flex;align-items:center;justify-content:center}.cmon{top:-9px;font-size:10px;line-height:12px}
 .sheet>.shead,.sheet>.grab{flex:none}.shead b{text-align:center;padding:0 6px;overflow-wrap:anywhere}
 .alert{max-height:calc(100% - 20px);overflow-y:auto}.lockscr{overflow-y:auto}
 .cmon{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -1006,7 +1006,7 @@ function detail(a){
  const plan=a.program&&hasPieces(a)?musicPlan(a):[];
  const prog=a.program?`<div class="metric"><small style="color:var(--sub)">Program · ${esc(a.program.name)}</small>${plan.length?plan.map(e=>`<div class="pcl"><span>${esc(e.name)}</span><b>${e.tempo} bpm</b></div>${ladder(e)}`).join(''):ladder({i:0})}<span style="font-size:14px;color:var(--sub)">Play each piece ${cleanN(a)} ${cleanN(a)===1?'time':'times'} cleanly at its step tempo, then it moves up a step.</span><button class="goalrow tsrow" style="margin-top:10px;background:var(--fill)" data-act="tstep" data-id="${a.id}"><span>Tempo step<small>${stepLabel(a.program)} after ${cleanN(a)} clean ${cleanN(a)===1?'play':'plays'}, up to ${a.program.target} bpm</small></span><em>Change ›</em></button></div>`:'';
  return`<button class="back" data-act="home">‹ ${ui.tab==='progress'?'Progress':'Today'}</button>
- <button class="topedit" data-act="aset" data-id="${a.id}" aria-label="Edit ${esc(a.name)}: goal, fields, reminder">Edit</button><div class="big" style="font-size:30px">${esc(a.name)} <span class="tier">${MODE_TAG[modeOf(a)]}</span></div>
+ <div class="big" style="font-size:30px">${esc(a.name)} <span class="tier">${MODE_TAG[modeOf(a)]}</span></div>
  <p class="purpose">${esc(a.purpose)}</p>
  <button class="asum" data-act="aset" data-id="${a.id}"><span>${esc(goalText(a))}${a.perDay>1?`, ${a.perDay} ${esc(a.perDayWord||'times')} a day`:''} · ${remOf(a)?'Reminder '+esc(remText(a)):'No reminder'} · ${MODE_TAG[modeOf(a)]}</span><em>Edit ›</em></button>
  ${a.templateId==='puppy'?fedHTML(a):''}<p class="sec" style="margin-top:6px">Streak · tap a day to see it</p>${calHTML(a)}
