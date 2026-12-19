@@ -663,14 +663,16 @@ function weekCount(days,ws){let c=0;for(let i=0;i<7;i++)if(days.has(key(addDays(
 const FZ={max:2,daily:7,weekly:4},MILES={daily:[7,14,30,60,100,180,365,500,730,1000],weekly:[4,8,12,26,52,104]};
 function streak(a){
  const days=daysOf(a.id),daily=a.schedule.type==='daily',t=a.schedule.times,every=daily?FZ.daily:FZ.weekly;
- const frozen=new Set,log=[];let n=0,held=0,since=0,best=0;
+ const frozen=new Set,log=[];let n=0,held=0,since=0,best=0,prevHit=true,gapBreak=false;
  const hit=d=>daily?days.has(key(d)):weekCount(days,d)>=t;
  let d=daily?parse(startOf(a)):weekStart(parse(startOf(a)));const end=daily?new Date(NOW):weekStart(NOW),inc=daily?1:7;
  for(;d<=end;d=addDays(d,inc)){const cur=+d===+end;
-  if(hit(d)){n++;since++;if(since>=every){since=0;if(held<FZ.max){held++;log.push(key(d))}}}
+  if(hit(d)){n++;since++;prevHit=true;if(since>=every){since=0;if(held<FZ.max){held++;log.push(key(d))}}}
   else if(cur)break;
-  else if(held>0&&n>0){held--;frozen.add(key(d))}
-  else{n=0;since=0}
+  else{/* F-99: a freeze is only spent when the freezes held can cover the whole gap. If the streak is going to break anyway, none is spent and they are kept for the next streak. */
+   if(prevHit){let m=0;for(let x=new Date(d);x<end&&!hit(x);x=addDays(x,inc))m++;gapBreak=!(n>0&&held>=m)}
+   prevHit=false;
+   if(!gapBreak){held--;frozen.add(key(d))}else{n=0;since=0}}
   best=Math.max(best,n)}
  const ms=MILES[daily?'daily':'weekly'],next=ms.find(m=>m>n)||n+100,prev=[...ms].reverse().find(m=>m<=n)||0;
  return{n,unit:daily?(n===1?'day':'days'):(n===1?'week':'weeks'),frozen,held,toNext:held>=FZ.max?0:every-since,best,next,prev,earned:log}
@@ -1184,7 +1186,7 @@ function pageHTML(){const pg=ui.page,head=(t,r='')=>`<div class="dim" data-act="
 /* ---------- First launch (D-045) ---------- */
 function onboardHTML(){const o=ui.ob;
  const fa=o.fresh?' anim':'';if(o.step===0)return`<div class="ob${fa}"><div class="obtop"><div class="oblogo">S</div><b>Steady</b><p>Track it, and get better at it. A coach for the things you practice.</p></div>
-  <div class="obpts"><div><i>✓</i><span><b>Log in seconds</b><small>${launch()?'One tap for simple habits, a short form for espresso, drum practice or a walk.':'One tap for simple habits, a short form for workouts, espresso or practice.'}</small></span></div><div><i>▦</i><span><b>See yourself improve</b><small>Streaks, a calendar of your days, and a chart of real progress.</small></span></div><div><i>❄</i><span><b>Miss a day, keep going</b><small>Earn freezes by showing up. No guilt, no nagging.</small></span></div><div><i>⌂</i><span><b>Private by default</b><small>No account, no ads. Your data stays on your iPhone and your iCloud.</small></span></div></div>
+  <div class="obpts"><div><i>✓</i><span><b>Log in seconds</b><small>${launch()?'One tap for simple habits, a short form for espresso, drum practice or a walk.':'One tap for simple habits, a short form for workouts, espresso or practice.'}</small></span></div><div><i>▦</i><span><b>See yourself improve</b><small>Streaks, a calendar of your days, and a chart of real progress.</small></span></div><div><i>❄</i><span><b>Miss a day, keep going</b><small>Earn freezes by showing up. No guilt, no nagging.</small></span></div><div><i>⌂</i><span><b>Private by default</b><small>No account needed, no ads. Your data stays on your iPhone and your iCloud.</small></span></div></div>
   <button class="primary" style="background:var(--tintbg)" data-act="obnext">Get started</button></div>`;
  const T=Object.values(TEMPLATES),n=o.sel.length;
  return`<div class="ob${fa}"><div class="obh"><button class="linkb" data-act="obback">‹ Back</button></div><b class="obq">${launch()?'What do you want to start with?':'What do you want to keep up?'}</b><p class="obsub">${launch()?'Pick one to start. You can add more any time.':`Pick up to ${FREE_MAX} to start. You can change, rename or add more any time.`}</p>
