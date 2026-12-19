@@ -897,7 +897,11 @@ function gridHTML(spec,start,fill,label,tap,met){return weekGrid(spec,start,fill
 const MINI=24,ZOOMS=[[24,'6M','6 months'],[13,'3M','3 months'],[9,'2M','2 months']];
 /* Range control on Progress (F-104): 6M is the default look; 3M and 2M show fewer weeks with larger squares, and 2M (9 weeks, which fills the card) shows the date in each square. A saved 1M from the first version opens as 2M. The last choice is remembered. */
 const zoomW=()=>{let z=(data.prefs||{}).zoom;if(z===5)z=9;return ZOOMS.some(x=>x[0]===z)?z:MINI};
-function miniSpec(start){const W=zoomW();return{weeks:W,num:W<=9,first:addDays(weekStart(NOW),-7*(W-1)),label:`Last ${W} weeks`}}
+/* Fill from the left (F-107): until there are W weeks of history, the grid starts at the user's first week (the earliest start of any
+   activity) and fills toward the right, with the weeks still to come drawn faint. Once it is full, this week stays in the last column and
+   older weeks slide off the left. All cards share the same first week, so they stay lined up. */
+function miniSpec(start){const W=zoomW(),cur=weekStart(NOW),e=data.activities.map(startOf).sort()[0],f0=e?weekStart(parse(e)):cur,n=Math.max(1,Math.round((cur-f0)/6048e5)+1),full=n>=W;
+ return{weeks:W,num:W<=9,first:full?addDays(cur,-7*(W-1)):f0,filling:!full,label:full?`Last ${W} weeks`:n===1?'Your first week':`Your first ${n} weeks`}}
  /* Folder tabs attached to the top right of the first card on Progress. Each looks 32pt tall; the touch area reaches up to 44pt. */
 const zoomBar=()=>`<div class="zrow"><div class="zseg${zoomW()===ZOOMS[2][0]?' last':''}" role="group" aria-label="How far back the grids go">${ZOOMS.map(([w,t,l])=>`<button class="${zoomW()===w?'on':''}" aria-pressed="${zoomW()===w}" aria-label="${l}" data-act="zoom" data-v="${w}"><span>${t}</span></button>`).join('')}</div></div>`;
 const miniHTML=(sp,st,fill,met)=>weekGrid(sp,st,fill,{label:sp.label,met,labels:4,gap:2,cls:'gmini'});
