@@ -553,7 +553,7 @@ function instantiate(t,id,created){const a=clone(t);a.templateId=t.id;a.id=id||t
 /* D-077 Launch mode: show the app the way version 1 ships. f = featured, h = held back for a later release, anything else = found by search.
    Nothing is removed: every activity stays in TEMPLATES and in the tests (the tests open the page with ?all=1). Swift: a 'released' flag on each catalog entry. */
 const REL={espresso:'f',drums:'f',puppy:'f',reading:'f',walking:'f',running:'f',cycling:'f',strength:'h',calisthenics:'h',pills:'h'},FEAT=['espresso','drums','puppy','reading','walking','running','cycling'];
-const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search),QUIETQ=/[?&]quiet=1/.test(location.search); /* quiet: tests switch off the delayed 'Enjoying Steady?' prompt, which fires on streak milestones and so depends on the date */
+const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search),QUIETQ=/[?&]quiet=1/.test(location.search),DEMOQ=/[?&]demo=1/.test(location.search); /* quiet: tests switch off the delayed 'Enjoying Steady?' prompt, which fires on streak milestones and so depends on the date */
 const launch=()=>{const v=data&&data.prefs&&data.prefs.launch;return v!==undefined?!!v:!ALLQ};
 const tplShown=q=>!launch()?Object.values(TEMPLATES):q?Object.values(TEMPLATES).filter(t=>REL[t.id]!=='h').sort((x,y)=>(REL[x.id]==='f'?0:1)-(REL[y.id]==='f'?0:1)):FEAT.map(k=>TEMPLATES[k]);
 /* Refinement pass: simulate iPhone's Larger Text (Dynamic Type). Text scales, layout stays. Works on phones (text-size-adjust). */
@@ -611,14 +611,16 @@ function seed(span=56){
 }
 
 /* ---------- State ---------- */
-const STORE='steady-sandbox-v2',DRAFT='steady-draft-v1';
+/* ?demo=1 is a separate copy with sample data (F-106). It saves under its own keys, so it never touches what a tester has logged
+   on the plain link, and it rebuilds the sample data each new day so streaks and "today" always look current. */
+const STORE=DEMOQ?'steady-demo-v1':'steady-sandbox-v2',DRAFT=DEMOQ?'steady-demo-draft-v1':'steady-draft-v1',SEEDDAY=new Date().toDateString();
 /* Active session draft: written to the phone's storage after every change, read back on launch */
 function saveDraft(){try{const sh=ui.sheet;if(sh&&sh.mode==='log'&&sh.edit)return;if(sh&&sh.mode==='log'){const d={...sh,pre:[...sh.pre],fresh:false,recovered:false,confirm:false,stale:false,savedAt:Date.now(),min:!!ui.min};localStorage.setItem(DRAFT,JSON.stringify(d))}else localStorage.removeItem(DRAFT)}catch(e){}}
 function loadDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT));if(!d)return;if(d.v&&d.v.piece!==undefined&&!d.v.pieces){d.v.pieces=[{name:d.v.piece,tempo:+d.v.tempo||0,clean:+d.v.clean||0}];delete d.v.piece;delete d.v.tempo;delete d.v.clean}if(d.v&&d.v.exercise&&!d.v.workout){d.v.workout=[{name:d.v.exercise,sets:d.v.sets||[]}];delete d.v.exercise;delete d.v.sets}d.pre=new Set(d.pre);d.fresh=true;
  if(Date.now()-d.startedAt>12*36e5)d.stale=true;else d.recovered=true;ui.sheet=d;ui.min=false}catch(e){}}
 let data;try{data=JSON.parse(localStorage.getItem(STORE))}catch(e){}
 /* Sandbox: saved data from before demo version 3 is replaced once by the new sample data */
-if(!data||!data.activities||(data.demoVer||0)<(ALLQ?5:6)){data=FIRSTQ?{demoVer:6,activities:[],sessions:[],prefs:{sort:'custom',dir:'desc',hidden:[],showAll:true,plan:'free'}}:ALLQ?seed():seedLaunch();try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}}
+if(!data||!data.activities||(data.demoVer||0)<(ALLQ?5:6)||(DEMOQ&&data.seedDay!==SEEDDAY)){const keepP=DEMOQ&&data&&data.prefs;data=DEMOQ?Object.assign(seedLaunch(),{seedDay:SEEDDAY},keepP?{prefs:keepP}:{}):FIRSTQ?{demoVer:6,activities:[],sessions:[],prefs:{sort:'custom',dir:'desc',hidden:[],showAll:true,plan:'free'}}:ALLQ?seed():seedLaunch();try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}}
 /* D-042: strength activities move from one exercise per log to a workout of several exercises. Lossless. */
 (function migratePieces(){let ch=false;data.activities.forEach(a=>{const ip=a.fields.findIndex(f=>f.key==='piece'),it=a.fields.findIndex(f=>f.key==='tempo');
  if(ip<0||it<0||a.fields.some(f=>f.type==='pieces'))return;a.fields=a.fields.filter(f=>!['piece','tempo','clean'].includes(f.key));a.fields.unshift({key:'pieces',label:'Pieces',type:'pieces',unit:'bpm',prefill:true});
