@@ -52,7 +52,7 @@ details summary{cursor:pointer;font-size:14px;margin-top:12px}
 .tabs svg{width:26px;height:26px}
 .big{font-size:34px;font-weight:700;line-height:1.1;margin:6px 4px 2px;letter-spacing:-.02em}
 .date{color:var(--sub);font-size:15px;margin:0 4px}
-.hero{display:flex;align-items:center;gap:14px;margin:16px 0 18px;padding:14px 16px;background:var(--card);border-radius:16px}
+.hero{display:flex;align-items:center;gap:14px;margin:16px 0 18px;padding:14px 16px;background:var(--card);border-radius:16px}@keyframes heropop{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}@keyframes segpop{0%{transform:scale(1)}40%{transform:scale(1.16)}100%{transform:scale(1)}}.hero.pop{animation:heropop .38s ease-out}.hero.pop .segring{animation:segpop .42s ease-out;transform-origin:center}
 .hero b{font-size:17px}.hero span{color:var(--sub);font-size:14px;display:block}
 .list{background:var(--card);border-radius:16px;overflow:hidden}
 .row{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:68px;border-bottom:1px solid var(--sep);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
@@ -288,7 +288,7 @@ textarea.tin{min-height:70px;resize:vertical}
 .alert,.stylebox{max-width:calc(100% - 24px)}
 .rt.one{flex-wrap:wrap}.rt.one b{flex:0 1 auto;overflow-wrap:anywhere}.rt.one span{white-space:normal;overflow:visible}
 .stepper input,.tin,select.tin{min-height:44px}
-.row .ic{width:44px;height:44px}.row .rt{min-height:44px}
+.row .ic{width:44px;height:44px}.row .rt{min-height:44px}.row .rt span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .hbtn,.bx,.trash,.infob,.mstart,.remlink{min-width:44px;min-height:44px}
 .mini button{min-width:44px;min-height:44px}.mini input{min-height:44px}
 .shotv button{min-width:44px;min-height:44px}
@@ -854,6 +854,14 @@ function bests(a){
 function spark(vals,color){if(vals.length<2)return'';const mn=Math.min(...vals),mx=Math.max(...vals),rg=mx-mn||1;
  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*100).toFixed(1)},${(40-(v-mn)/rg*34-3).toFixed(1)}`).join(' ');
  return`<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
+/* Today's progress ring (F-112): one segment per activity due today, lit in that activity's colour when it is done. With more than 10 due it falls back to the plain ring. */
+function segRing(due,isDone){const N=due.length,k=due.filter(isDone).length;if(N<1||N>10)return ring(N?k/N:1,'var(--tint)');
+ const R=22,cx=28,cy=28,gap=N>1?Math.min(9,150/N):0;let p='';
+ if(N===1)p=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${k?due[0].color:'var(--fill)'}" stroke-width="6"/>`;
+ else due.forEach((a,i)=>{const a0=(i*360/N+gap/2-90)*Math.PI/180,a1=((i+1)*360/N-gap/2-90)*Math.PI/180;p+=`<path d="M${(cx+R*Math.cos(a0)).toFixed(2)} ${(cy+R*Math.sin(a0)).toFixed(2)} A${R} ${R} 0 0 1 ${(cx+R*Math.cos(a1)).toFixed(2)} ${(cy+R*Math.sin(a1)).toFixed(2)}" fill="none" stroke="${isDone(a)?a.color:'var(--fill)'}" stroke-width="6" stroke-linecap="round"/>`});
+ const mid=k>=N?`<path d="M20 29l6 6 11-13" fill="none" stroke="var(--ok)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`:`<text x="${cx}" y="${cy+5.5}" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">${k}</text>`;
+ return`<svg class="segring" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">${p}${mid}</svg>`}
+let heroPrev=null;
 function ring(p,color){const c=2*Math.PI*20;return`<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="20" fill="none" stroke="var(--fill)" stroke-width="6"/><circle cx="26" cy="26" r="20" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 26 26)"/></svg>`}
 const startOf=a=>{const f=(sessOf(a.id)[0]||{}).date,c=a.created;return f&&(!c||f<c)?f:c||f||TODAY};
 const TIERS=[[1,'This week'],[4,'4 weeks'],[12,'12 weeks'],[26,'6 months'],[52,'12 months']];
@@ -965,10 +973,11 @@ function nextStep(a){if(a.templateId==='pills'){if(!(a.meds||[]).length)return'A
  return''}
 function subline(a){
  const learning=(P().quickTaps||0)<3,quick=isQuick(a);if(a.counterKey){const c=todayCount(a);return c>=a.perDay?`${c} of ${a.perDay} ${a.perDayWord} today · done`:`${c} of ${a.perDay} ${a.perDayWord} today`}if(a.templateId==='pills'){const nx=nextStep(a),c=todayCount(a);return nx?(a.perDay>1?`${c} of ${a.perDay} doses · `:'')+nx:`All ${a.perDay} ${a.perDay===1?'dose':'doses'} today`}
- if(learning&&quick&&!doneToday(a))return'Tap the check button when done';
- if(a.templateId==='puppy'&&lastFed(a)){const c=todayCount(a),L=lastFed(a);return`Fed ${L.when}${L.ago?`, ${L.ago}`:''} · ${c>=a.perDay?`all ${a.perDay} today`:`${c} of ${a.perDay} today`}`}
+ if(learning&&quick&&!doneToday(a))return'Tap the check when done';
+ /* Today rows (F-111): the name and one short status line, so every row is the same height at standard sizes. Wording is kept short enough to fit; at large text sizes or on very narrow screens the status may take a second line rather than be cut off. */
+ if(a.templateId==='puppy'&&lastFed(a)){const c=todayCount(a),L=lastFed(a),m=L.ago?Math.max(0,Math.round((Date.now()-L.x.at)/6e4)):0,ago=!L.ago?L.when:m<1?'just now':m<60?`${m} min ago`:`${Math.floor(m/60)} h ago`;return`${c>=a.perDay?`All ${a.perDay} today`:`${c} of ${a.perDay} today`} · fed ${ago}`}
  if(a.perDay>1){const c=todayCount(a),s=streak(a);return c>=a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} today · ${s.n} ${s.unit}`:`${c} of ${a.perDay} ${a.perDayWord||'times'} today`}
- const nx=nextStep(a);
+ let nx=nextStep(a);if(nx&&hasPieces(a)&&a.program){const pl=musicPlan(a);if(pl.length)nx=`next ${pl[0].tempo} bpm`}
  if(a.schedule.type==='weekly'){const w=weekDone(a);return w>=a.schedule.times?`Week complete, ${wkFrac(a)}`:`${w} of ${a.schedule.times} this week${nx&&!doneToday(a)?' · '+nx:''}`}
  if(nx&&!doneToday(a))return nx;
  const s=streak(a);return doneToday(a)?`Done today · ${s.n} ${s.unit}`:(s.n?`${s.n}-day streak going`:'Start fresh today');
@@ -988,8 +997,9 @@ function today(){
  const as=data.activities,due=as.filter(dueToday),done=due.filter(a=>doneToday(a)||(a.perDay>1?todayCount(a)>=a.perDay:false)).length,dn=due.length;
  if(!as.length)return`<div class="phead"><div class="big">Today</div></div><div class="date">${NOW.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div>${emptyToday()}`;
  const d=NOW.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+ const isDn=a=>doneToday(a)||(a.perDay>1?todayCount(a)>=a.perDay:false),pop=heroPrev!==null&&done>heroPrev;heroPrev=done;
  return sampleBar()+`<div class="phead"><div class="big">Today</div><div class="hbtns"><button class="hbtn" data-act="build" aria-label="Create an activity"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div></div><div class="date">${d}</div>
- <div class="hero">${ring(dn?done/dn:1,'var(--tint)')}<div><b>${dn?`${done} of ${dn} done today`:'Nothing due today'}</b><span>${dn&&done>=dn?'Everything due today is done. Enjoy the rest of your day.':as.length>dn?`Weekly goals with days to spare don't count today.`:'One tap or one short log each.'}</span></div></div>
+ <div class="hero${pop?' pop':''}">${segRing(due,isDn)}<div><b>${dn?`${done} of ${dn} done today`:'Nothing due today'}</b><span>${!dn?(as.length?`Weekly goals with days to spare don't count today.`:'One tap or one short log each.'):done>=dn?'Everything due today is done. Enjoy the rest of your day.':done===0?(as.length>dn?`Weekly goals with days to spare don't count today.`:'Pick one to get started.'):dn-done===1?'One to go.':done*2>=dn?'Over halfway.':'Nice start.'}</span></div></div>
  ${holdTip('tipToday','Touch and hold an activity for more options.')}<div class="list">${as.map(a=>`<div class="row" data-holdact="${a.id}"><button class="ic" style="background:${a.color};border:0" data-act="detail" data-id="${a.id}" aria-label="Open ${esc(a.name)}">${esc(a.glyph)}</button><button class="rt" style="background:none;border:0;text-align:left;padding:0" data-act="detail" data-id="${a.id}"><b>${esc(a.name)}</b><span>${subline(a)}</span></button>${actionBtn(a)}</div>`).join('')}</div>
  <p class="sec">Tap a name for details and progress. Tap + to create an activity.</p>`;
 }
