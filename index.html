@@ -307,6 +307,7 @@ textarea.tin{min-height:70px;resize:vertical}
 .ulog button{min-height:44px;min-width:44px;padding:5px 14px;font-size:15px}
 .rchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rc{min-height:44px;border:0;border-radius:99px;background:var(--fill);padding:6px 14px;font:inherit;font-size:15px;color:var(--text,inherit);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc.on{background:var(--tintbg);color:#fff}.rc.edit{background:none;color:var(--tint);font-weight:600;padding:6px 8px}.rc.del{display:inline-flex;align-items:center;gap:8px}.rc.del span{overflow:hidden;text-overflow:ellipsis}.rc.del i{font-style:normal;color:var(--red);font-weight:700}
 .alert .abtns{position:sticky;bottom:0;background:var(--card);z-index:2}
+:root{--ok:#1a7f45}.cwk .cwkok{background:var(--ok)}.cbar2.wkband{top:7px;height:30px}
 </style>
 </head>
 <body>
@@ -945,7 +946,9 @@ function dayCells(a,list,opt={}){const days=daysOf(a.id),part=partialOf(a.id),S=
  return list.map((dt,i)=>{if(!dt)return'<div class="cd"></div>';const k=key(dt),col=dt.getDay(),fut=dt>NOW,pre=k<st;
   const fz=daily?S.frozen.has(k):fzWeek(k)&&!days.has(k)&&!fut,dn=days.has(k),pt=part.has(k);
   const nx=addDays(dt,1),pv=addDays(dt,-1),L=on(k)&&col>0&&list[i-1]&&on(key(pv)),R=on(k)&&col<6&&list[i+1]&&on(key(nx));
-  const bar=L||R?`<span class="cbar2" style="left:${L?0:50}%;right:${R?0:50}%;background:${fz&&!(L&&R)?ICE:`color-mix(in srgb,${a.color} 28%,var(--card))`}"></span>`:'';
+  /* F-79: a weekly goal counts the week as a whole, so a met week is one band from Sunday to Saturday; day-to-day links are for every-day goals only */
+  const wkMet=!daily&&weekCount(days,weekStart(dt))>=a.schedule.times;
+  const bar=!daily?(wkMet?`<span class="cbar2 wkband" style="left:${col===0?'calc(50% - 15px)':'0'};right:${col===6?'calc(50% - 15px)':'0'};border-radius:${col===0?'15px 0 0 15px':col===6?'0 15px 15px 0':'0'};background:color-mix(in srgb,${a.color} 20%,var(--card))"></span>`:''):L||R?`<span class="cbar2" style="left:${L?0:50}%;right:${R?0:50}%;background:${fz&&!(L&&R)?ICE:`color-mix(in srgb,${a.color} 28%,var(--card))`}"></span>`:'';
   const sty=dn?`background:${a.color};color:#fff`:fz?`background:${ICE};color:${ICEINK}`:'';
   const ring=(pt||(a.perDay>1&&!dn&&!fz&&!fut&&!pre))&&a.perDay>1?sliceRing(a,cnt[k]||0):'';
   const cls='cn'+(k===TODAY?' today':'')+(fut||pre?' cdim':'');const mon=!fz&&dt.getDate()===1&&list.length>7?`<small class="cmon">${dt.toLocaleDateString('en-US',{month:'short'})}</small>`:'',inner=fz?SNOW:dt.getDate();
@@ -956,7 +959,7 @@ function wkCell(a,ws,S,days){const T=a.schedule.times,c=weekCount(days,ws),k=key
  const d=ws.toLocaleDateString('en-US',{month:'short',day:'numeric'});
  if(fut||pre)return'<div class="cwk"></div>';
  if(cur&&c<T)return`<div class="cwk cwkn" aria-label="This week: ${c} of ${T} days so far">${c}/${T}</div>`;
- if(c>=T)return`<div class="cwk" aria-label="Week of ${d}: goal met, ${c} of ${T} days"><span style="background:${a.color}">✓</span></div>`;
+ if(c>=T)return`<div class="cwk" aria-label="Week of ${d}: goal met, ${c} of ${T} days"><span class="cwkok">✓</span></div>`;
  if(S.frozen.has(k))return`<div class="cwk" aria-label="Week of ${d}: covered by a freeze"><span style="background:${ICE};color:${ICEINK}">${SNOW}</span></div>`;
  return`<div class="cwk cwkn" aria-label="Week of ${d}: ${c} of ${T} days, goal not met">${c}/${T}</div>`}
 function calHTML(a){const off=ui.calm||0,st=parse(startOf(a)),w0=addDays(weekStart(NOW),-28+35*off);
