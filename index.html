@@ -19,7 +19,7 @@ body{margin:0;background:var(--desk);color:var(--pink);font:15px/1.5 -apple-syst
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--tint);outline-offset:2px}
-.wrap{display:grid;grid-template-columns:minmax(0,300px) 414px minmax(0,360px);gap:28px;justify-content:center;align-items:start;padding:28px max(3vw,16px)}
+.wrap{display:grid;grid-template-columns:minmax(0,300px) calc(var(--pw,390px) + 24px) minmax(0,360px);gap:28px;justify-content:center;align-items:start;padding:28px max(3vw,16px)}
 .side{background:var(--panel);border:1px solid var(--pline);border-radius:18px;padding:20px 20px 22px;position:sticky;top:20px}
 .side h1{font-size:22px;line-height:1.15;margin:4px 0 6px;text-wrap:balance}
 .side h2{font-size:15px;margin:18px 0 6px}
@@ -37,9 +37,12 @@ button{cursor:pointer}
 pre{font-size:11.5px;background:var(--fill);padding:10px;border-radius:10px;overflow:auto;max-height:280px}
 details summary{cursor:pointer;font-size:14px;margin-top:12px}
 /* phone */
-.phone{width:414px;height:868px;border-radius:62px;background:#0b0b0c;padding:12px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35),0 0 0 2px #3a3a3c inset}
-.scr{position:relative;width:390px;height:844px;border-radius:50px;overflow:hidden;background:var(--bg);color:var(--ink);font-size:16px}
+.phone{width:calc(var(--pw,390px) + 24px);height:calc(var(--ph,844px) + 24px);border-radius:var(--pr,62px);background:#0b0b0c;padding:12px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35),0 0 0 2px #3a3a3c inset}
+.scr{position:relative;width:var(--pw,390px);height:var(--ph,844px);border-radius:calc(var(--pr,62px) - 12px);overflow:hidden;background:var(--bg);color:var(--ink);font-size:16px}
 .status{position:absolute;top:0;left:0;right:0;height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0;font-weight:600;font-size:15px;z-index:5;background:linear-gradient(var(--bg) 70%,transparent)}
+/* Device picker (sandbox tool, F-110): previews the app at each supported iPhone size. Sizes are in points. Hidden on a real phone. */
+.devpick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;max-width:calc(var(--pw,390px) + 24px)}.devpick button{border:1px solid var(--pline);background:var(--panel);color:inherit;border-radius:10px;padding:6px 10px;font-size:12.5px;line-height:1.25;text-align:left;cursor:pointer}.devpick button small{display:block;opacity:.65;font-size:11px}.devpick button.on{background:#2f6f5e;border-color:#2f6f5e;color:#fff}
+.noisland .island{display:none}
 .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:35px;border-radius:20px;background:#000;z-index:6}
 .view{position:absolute;inset:0;overflow-y:auto;padding:58px 16px 104px;scrollbar-width:none}
 .view::-webkit-scrollbar{display:none}
@@ -266,8 +269,9 @@ textarea.tin{min-height:70px;resize:vertical}
 .srow:last-child{border:0}.srow span{color:var(--sub)}
 .pb{display:flex;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--sep);font-size:14.5px}
 .pb:last-child{border:0}.pb span{color:var(--sub);text-align:right}
-@media(max-width:1100px){.wrap{grid-template-columns:minmax(0,414px);}.side{position:static}.phonecol{order:-1}}
+@media(max-width:1100px){.wrap{grid-template-columns:minmax(0,calc(var(--pw,390px) + 24px));}.side{position:static}.phonecol{order:-1}}
 /* On a real phone: drop the fake frame and review panels, fill the screen like the app would */
+@media(max-width:500px){.devpick{display:none}}
 @media(max-width:500px){body{background:var(--bg);overflow:hidden}.wrap{display:block;padding:0}.side{display:none}.phone{width:100vw;height:100dvh;border-radius:0;padding:0;box-shadow:none;background:var(--bg)}.scr{width:100vw;height:100dvh;border-radius:0}.island{display:none}.status>*{visibility:hidden}.status{height:max(env(safe-area-inset-top),20px);padding:0}}
 .wpop{text-align:center;padding:22px 18px 10px}.wpop .wpic{width:52px;height:52px;border-radius:15px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;margin:0 auto 10px}.wpop b{font-size:19px}.wpop p{margin:6px 0 16px}.wpop .primary{width:100%}.wpop .linkb{display:block;margin:10px auto 0;min-height:40px}.wpop .wpx{color:var(--sub);margin-top:0}
 .hktag i,.hknote i,.hkheart{color:#ff2d55;font-style:normal}.hktag{display:block;font-weight:400;font-size:12.5px;color:var(--sub);margin-top:2px}.hknote{background:var(--card);border-radius:12px;padding:10px 12px;font-size:13.5px;margin-bottom:10px}.hkoff{opacity:.75;display:flex;justify-content:space-between;align-items:center;gap:8px}.sheetmenu{position:fixed;left:8px;right:8px;bottom:10px;z-index:60;display:flex;flex-direction:column;gap:2px;animation:up .2s}.sheetmenu>*{background:var(--card);border:0}.sheetmenu .smhead{border-radius:14px 14px 0 0;padding:14px 16px;text-align:center}.sheetmenu .smhead p{color:var(--sub);font-size:13px;margin:6px 0 0}.sheetmenu button{min-height:54px;font-size:18px;color:var(--tint)}.sheetmenu button.danger{color:var(--red);border-radius:0 0 14px 14px}.sheetmenu .smcancel{margin-top:8px;border-radius:14px;font-weight:600}
@@ -349,6 +353,7 @@ textarea.tin{min-height:70px;resize:vertical}
     <button class="pbtn" data-act="reset">Reset demo data</button>
   </aside>
   <div class="phonecol">
+    <div class="devpick" id="devpick" role="group" aria-label="Preview as iPhone model"></div>
     <div class="phone"><div class="scr" id="scr">
       <div class="status"><span id="clock">9:41</span><span aria-hidden="true">●●● ▮</span></div>
       <div class="island"></div>
@@ -2283,6 +2288,14 @@ try{hkSync()}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{if(hkSync())render()}catch(e){}}});
 render();
 }
+
+/* ---------- Device picker (sandbox only) ---------- */
+(()=>{const DEV=[['se','iPhone SE','375 × 667',375,667,34,1],['mini','13 mini','375 × 812',375,812,56,1],['14','12 to 14, 16e','390 × 844',390,844,62,0],['15','15, 16','393 × 852',393,852,64,0],['17','17','402 × 874',402,874,66,0],['max','Pro Max','440 × 956',440,956,70,0]];
+ const box=document.getElementById('devpick');if(!box)return;let cur='14';try{cur=localStorage.getItem('steady-device')||'14'}catch(e){}
+ const apply=()=>{const d=DEV.find(x=>x[0]===cur)||DEV[2],r=document.documentElement;r.style.setProperty('--pw',d[3]+'px');r.style.setProperty('--ph',d[4]+'px');r.style.setProperty('--pr',d[5]+'px');document.body.classList.toggle('noisland',!!d[6]);
+  box.innerHTML=DEV.map(x=>`<button type="button" class="${x[0]===cur?'on':''}" data-dev="${x[0]}" aria-pressed="${x[0]===cur}">${x[1]}<small>${x[2]}</small></button>`).join('')};
+ box.addEventListener('click',e=>{const b=e.target.closest('[data-dev]');if(!b)return;cur=b.dataset.dev;try{localStorage.setItem('steady-device',cur)}catch(e){}apply()});
+ if(window.matchMedia('(max-width:500px)').matches)return;apply()})();
 </script>
 </body>
 </html>
