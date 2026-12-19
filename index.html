@@ -109,7 +109,7 @@ body.dragging,body.dragging *{user-select:none!important;-webkit-user-select:non
 .gcard.compact{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.row[data-holdact],.swact .swmain{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .gcard.compact{padding:11px 12px 12px;margin-bottom:8px}.gcard.compact .ph{margin-bottom:8px}.gcard.compact .rt b{font-size:15px}.gcard.compact .rt span{font-size:12.5px}.rt.one{display:flex;align-items:baseline;gap:7px;overflow:hidden}.rt.one b{display:inline;flex:none}.rt.one span{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gcard.compact .ic.sm{width:24px;height:24px;border-radius:7px;font-size:12px}.gcard.compact{padding:10px 12px 11px;margin-bottom:8px}
 .ph .pr{font-size:13px;font-weight:600;white-space:nowrap}.ic.sm{flex:none}
-.wg.z13 .grid i{border-radius:4px}.wg.z5{max-width:calc(var(--lw) + 5*34px + 5*var(--gg))}.wg.z5 .grid i{border-radius:7px;display:grid;place-items:center;color:var(--sub)}.grid i u{text-decoration:none;font-style:normal;font-size:12px;font-variant-numeric:tabular-nums;line-height:1}.wg.z5 .grid b.dl,.wg.z13 .grid b.dl{font-size:10px}.wg.z5 .grow.lab span{font-size:10px}
+.wg.z13 .grid i{border-radius:4px}.wg.z9 .grid i{border-radius:7px;display:grid;place-items:center;color:var(--sub)}.grid i u{text-decoration:none;font-style:normal;font-size:12px;font-variant-numeric:tabular-nums;line-height:1}.wg.z9 .grid b.dl,.wg.z13 .grid b.dl{font-size:10px}
 .zrow{display:flex;justify-content:flex-end;margin:-2px 0 4px}.zseg{display:flex;position:relative}.zseg::before{content:'';position:absolute;inset:6px 0;background:var(--fill);border-radius:9px}.zseg button{position:relative;border:0;background:none;height:44px;min-width:50px;padding:0 2px;font-size:13px;color:var(--sub)}.zseg button span{display:block;padding:6px 0;margin:0 2px;border-radius:7px}.zseg button.on{color:var(--ink);font-weight:600}.zseg button.on span{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .tip{display:flex;align-items:center;gap:4px;margin:0 0 8px;padding-left:14px;border-radius:12px;background:color-mix(in srgb,var(--tint) 9%,transparent);font-size:13px;color:var(--ink)}.tip span{flex:1}.tip button{border:0;background:none;width:44px;height:44px;color:var(--ink);font-size:13px}
 .grid.gmini{gap:2px}.grid.gmini i{border-radius:2px}.grid.gmini i.fut{box-shadow:none;background:var(--fill);opacity:.4}
@@ -878,22 +878,21 @@ function weekGrid(spec,start,fill,o={}){
  if(W<=4){let h=`<div class="grid gcal" aria-label="${esc(o.label||'')}">${[...LETTERS].map(x=>`<b>${x}</b>`).join('')}<b></b>`;
   for(let w=0;w<W;w++){const ws=addDays(spec.first,7*w);h+=cells({weeks:1,first:ws},start,fill,o.tap)+`<span class="ck">${met&&met(ws)?'<span aria-label="Goal met">✓</span>':''}</span>`}
   return h+'</div>'}
- const mini=/^gmini/.test(o.cls||''),gg=mini?(W<=5?5:W<=13?3:2):W>=52?2:W>=26?3:4,lw=mini?(W<=13?14:12):16;
+ const mini=/^gmini/.test(o.cls||''),gg=mini?(W<=9?4:W<=13?3:2):W>=52?2:W>=26?3:4,lw=mini?(W<=13?14:12):16;
  const n=o.labels||0,pos=[];for(let i=0;i<n;i++)pos.push(Math.round((i+.5)*W/n-.5));
  const checks=met?`<div class="grow chk${mini&&W>13?' sm':''}" style="${cols}">${Array.from({length:W},(_,w)=>met(addDays(spec.first,7*w))?`<span style="grid-column:${w+2}" aria-label="Goal met">✓</span>`:'').join('')}</div>`:'';
  const md=d=>`${d.getMonth()+1}-${d.getDate()}`;
- const wkLab=spec.num?Array.from({length:W},(_,w)=>{const d=addDays(spec.first,7*w);return`<span style="grid-column:${w+2}">${w===0||d.getDate()<=7?d.toLocaleDateString('en-US',{month:'short'})+' ':''}${d.getDate()}</span>`}).join(''):'';
- return`<div class="wg${mini&&W<=13?' z'+W:''}" style="--gg:${gg}px;--lw:${lw}px">${checks}<div class="grid g${W} ${o.cls||''}" style="${cols}" aria-label="${esc(o.label||'')}">${[...LETTERS].map(x=>`<b class="dl">${x}</b>`).join('')}${cells(spec,start,fill,o.tap)}</div>${n?`<div class="grow lab mon" style="${cols}" aria-hidden="true">${spec.num?wkLab:monthCols(spec).map(o=>o.end?`<span class="mend" style="grid-column:${W-1} / span 3">${o.t}</span>`:`<span style="grid-column:${o.w+2} / span 3">${o.t}</span>`).join('')}</div>`:''}</div>`;
+  return`<div class="wg${mini&&W<=13?' z'+W:''}" style="--gg:${gg}px;--lw:${lw}px">${checks}<div class="grid g${W} ${o.cls||''}" style="${cols}" aria-label="${esc(o.label||'')}">${[...LETTERS].map(x=>`<b class="dl">${x}</b>`).join('')}${cells(spec,start,fill,o.tap)}</div>${n?`<div class="grow lab mon" style="${cols}" aria-hidden="true">${monthCols(spec).map(o=>o.end?`<span class="mend" style="grid-column:${W-1} / span 3">${o.t}</span>`:`<span style="grid-column:${o.w+2} / span 3">${o.t}</span>`).join('')}</div>`:''}</div>`;
 }
 const goalText=a=>a.schedule.type==='daily'?'Every day':`${a.schedule.times} day${a.schedule.times>1?'s':''} a week`;
 function weekMet(a){const days=daysOf(a.id);return ws=>{if(a.schedule.type==='daily'){for(let i=0;i<7;i++)if(!days.has(key(addDays(ws,i))))return false;return true}return weekCount(days,ws)>=a.schedule.times}}
 function gridHTML(spec,start,fill,label,tap,met){return weekGrid(spec,start,fill,{label,tap,met,labels:3,checks:true,gap:4})}
 /* Compact grid for the Progress overview (F-72): always the last 24 weeks with this week in the last column, so today sits at the
    right edge and every card shares the same weeks. Weeks before an activity existed are drawn as outlines. */
-const MINI=24,ZOOMS=[[24,'6M','6 months'],[13,'3M','3 months'],[5,'1M','1 month']];
-/* Range control on Progress (F-104): 6M is the default look; 3M and 1M show fewer weeks with larger squares, and 1M shows the date in each square. The last choice is remembered. */
-const zoomW=()=>{const z=(data.prefs||{}).zoom;return ZOOMS.some(x=>x[0]===z)?z:MINI};
-function miniSpec(start){const W=zoomW();return{weeks:W,num:W<=5,first:addDays(weekStart(NOW),-7*(W-1)),label:`Last ${W} weeks`}}
+const MINI=24,ZOOMS=[[24,'6M','6 months'],[13,'3M','3 months'],[9,'2M','2 months']];
+/* Range control on Progress (F-104): 6M is the default look; 3M and 2M show fewer weeks with larger squares, and 2M (9 weeks, which fills the card) shows the date in each square. A saved 1M from the first version opens as 2M. The last choice is remembered. */
+const zoomW=()=>{let z=(data.prefs||{}).zoom;if(z===5)z=9;return ZOOMS.some(x=>x[0]===z)?z:MINI};
+function miniSpec(start){const W=zoomW();return{weeks:W,num:W<=9,first:addDays(weekStart(NOW),-7*(W-1)),label:`Last ${W} weeks`}}
 const zoomBar=()=>`<div class="zrow"><div class="zseg" role="group" aria-label="How far back the grids go">${ZOOMS.map(([w,t,l])=>`<button class="${zoomW()===w?'on':''}" aria-pressed="${zoomW()===w}" aria-label="${l}" data-act="zoom" data-v="${w}"><span>${t}</span></button>`).join('')}</div></div>`;
 const miniHTML=(sp,st,fill,met)=>weekGrid(sp,st,fill,{label:sp.label,met,labels:4,gap:2,cls:'gmini'});
 function heat(a){const st=startOf(a),sp=gridSpec(st);return{label:sp.label,html:gridHTML(sp,st,dayFill(a),sp.label,a.id,weekMet(a))}}
