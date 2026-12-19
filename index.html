@@ -382,7 +382,7 @@ const TEMPLATES={
  reading:{id:'reading',verb:'Log reading',name:'Read',cat:'Learning',tags:['books','habit','pages'],tier:'Quick',color:'#2f63b5',glyph:'R',schedule:{type:'daily'},
   purpose:'Read a little every day. Even five pages counts.',
   fields:[{key:'done',label:'Read today',type:'boolean',default:true},
-          {key:'pages',label:'Pages',type:'integer',unit:'pages',step:5,default:20,optional:true}]},
+          {key:'pages',label:'Pages',type:'integer',unit:'pages',step:5,optional:true}]},
  strength:{id:'strength',verb:'Log workout',name:'Strength',cat:'Fitness',tags:['gym','lifting','weights','workout'],tier:'Structured',color:'#c2462e',glyph:'S',schedule:{type:'weekly',times:3},
   purpose:'Log every exercise of a workout in one session, three sessions a week.',progress:{mode:'weight'},
   fields:[{key:'workout',label:'Exercises',type:'workout',unit:'lb',prefill:true},
@@ -408,15 +408,15 @@ const TEMPLATES={
           {key:'note',label:'Tasting note',type:'note',optional:true}]},
  running:{id:'running',verb:'Log a run',name:'Running',cat:'Fitness',tags:['cardio','run','jog','distance'],tier:'Structured',color:'#6b4fa8',glyph:'R',schedule:{type:'weekly',times:3},
   purpose:'Build an easy aerobic base.',
-  fields:[{key:'distance',label:'Distance',type:'decimal',unit:'mi',step:.5,default:3},
-          {key:'minutes',label:'Duration',type:'duration',unit:'min',step:1,default:30},
+  fields:[{key:'distance',label:'Distance',type:'decimal',unit:'mi',step:.5},
+          {key:'minutes',label:'Duration',type:'duration',unit:'min',step:1},
           {key:'runtype',label:'Kind of run',type:'choice',options:['Easy','Long','Tempo','Intervals'],optional:true,main:true,prefill:true},
           {key:'effort',label:'Perceived effort',type:'rating',min:1,max:5},
           {key:'note',label:'Note',type:'note',optional:true}]},
  cycling:{id:'cycling',verb:'Log a ride',name:'Cycling',cat:'Fitness',tags:['bike','bicycle','ride','cycle','spin','peloton','cardio'],tier:'Structured',color:'#1d8080',glyph:'C',schedule:{type:'weekly',times:3},
   purpose:'Ride more, inside or out.',
-  fields:[{key:'minutes',label:'Duration',type:'duration',unit:'min',step:5,default:45},
-          {key:'distance',label:'Distance',type:'decimal',unit:'mi',step:1,default:10,optional:true},
+  fields:[{key:'minutes',label:'Duration',type:'duration',unit:'min',step:5},
+          {key:'distance',label:'Distance',type:'decimal',unit:'mi',step:1,optional:true},
           {key:'ridetype',label:'Kind of ride',type:'choice',options:['Outdoor','Indoor','Commute'],optional:true,main:true,prefill:true},
           {key:'effort',label:'Perceived effort',type:'rating',min:1,max:5,optional:true},
           {key:'note',label:'Note',type:'note',optional:true}]},
@@ -439,7 +439,7 @@ const TEMPLATES={
   purpose:'Rudiments and grooves a little faster each week, always clean, always with a click.',
   program:{name:'Tempo ladder',rule:'',start:60,target:160,step:5,clean:3},
   fields:[{key:'pieces',label:'Rudiments and grooves',type:'pieces',unit:'bpm',item:'rudiment or groove',prefill:true},
-          {key:'minutes',label:'Total time',type:'duration',unit:'min',step:5,default:30},
+          {key:'minutes',label:'Total time',type:'duration',unit:'min',step:5},
           {key:'kit',label:'On',type:'choice',options:['Practice pad','Kit','Electronic kit'],optional:true,prefill:true},
           {key:'note',label:'Note',type:'note',optional:true}]},
  violin:{id:'violin',name:'Violin Practice',cat:'Music',tags:['instrument','strings','bow','intonation','tempo','practice','viola','cello'],tier:'Guided',color:'#7a4a8c',glyph:'V',schedule:{type:'weekly',times:5},
@@ -463,8 +463,8 @@ const TEMPLATES={
           {key:'note',label:'Note',type:'note',optional:true}]},
  walking:{id:'walking',verb:'Log a walk',name:'Walking',cat:'Fitness',tags:['steps','walk','hike','cardio','outdoors'],tier:'Structured',color:'#4a8136',glyph:'W',schedule:{type:'daily'},
   purpose:'Walk most days. Steps or minutes, whichever you track.',
-  fields:[{key:'steps',label:'Steps',type:'integer',unit:'steps',step:500,default:6000,target:{lo:8000,hi:null}},
-          {key:'minutes',label:'Time',type:'duration',unit:'min',step:5,default:30},
+  fields:[{key:'steps',label:'Steps',type:'integer',unit:'steps',step:500,target:{lo:8000,hi:null}},
+          {key:'minutes',label:'Time',type:'duration',unit:'min',step:5},
           {key:'distance',label:'Distance',type:'decimal',unit:'mi',step:.5,optional:true},
           {key:'note',label:'Note',type:'note',optional:true}]},
  golf:{id:'golf',verb:'Log practice',name:'Golf Practice',cat:'Sports',tags:['range','putting','chipping','swing','short game'],tier:'Structured',color:'#2e7d6b',glyph:'G',schedule:{type:'weekly',times:2},
@@ -2312,7 +2312,9 @@ setInterval(()=>{if(ui.sheet&&ui.sheet.startedAt)document.querySelectorAll('[dat
 $('clock').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s?[AP]M/,'');
 if(FIRSTQ&&!data.activities.length&&!P().onboarded)ui.ob={step:0,sel:[],modes:{},fresh:true};
 /* Refinement: five activity colors were darkened slightly so white text on them meets WCAG AA (4.5:1). Saved activities follow. */
-const COLFIX={"#1f8a8a": "#1d8080", "#3f7fb5": "#3c79ac", "#4f8a3a": "#4a8136", "#c2741e": "#a9651a", "#d08a1c": "#9f6a15"};data.activities.forEach(a=>{if(a.templateId==='puppy'){const fa=a.fields.find(f=>f.key==='amount');if(fa&&fa.default===1)delete fa.default}if(COLFIX[a.color])a.color=COLFIX[a.color];if(a.templateId==='running'&&a.color==='#9f6a15')a.color='#6b4fa8';if(a.templateId==='puppy'&&a.color==='#a9651a')a.color='#b3541e'}); /* Running and Puppy Meals also moved away from Espresso's brown so the featured seven are easy to tell apart */
+const COLFIX={"#1f8a8a": "#1d8080", "#3f7fb5": "#3c79ac", "#4f8a3a": "#4a8136", "#c2741e": "#a9651a", "#d08a1c": "#9f6a15"};/* Starting values removed Dec 19 (D-093): only Espresso's standard recipe and the drum ladder's 60 bpm remain. Activities made earlier from these templates are cleaned up here. */
+const NODEF={"drums": {"minutes": 30}, "reading": {"pages": 20}, "walking": {"steps": 6000, "minutes": 30}, "running": {"distance": 3, "minutes": 30}, "cycling": {"minutes": 45, "distance": 10}};
+data.activities.forEach(a=>{if(a.templateId==='puppy'){const fa=a.fields.find(f=>f.key==='amount');if(fa&&fa.default===1)delete fa.default}const nd=NODEF[a.templateId];if(nd)a.fields.forEach(f=>{if(f.key in nd&&f.default===nd[f.key])delete f.default});if(COLFIX[a.color])a.color=COLFIX[a.color];if(a.templateId==='running'&&a.color==='#9f6a15')a.color='#6b4fa8';if(a.templateId==='puppy'&&a.color==='#a9651a')a.color='#b3541e'}); /* Running and Puppy Meals also moved away from Espresso's brown so the featured seven are easy to tell apart */
 try{applyTS()}catch(e){}
 try{hkSync()}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{if(hkSync())render()}catch(e){}}});
