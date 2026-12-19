@@ -971,7 +971,7 @@ function actionBtn(a){
  if(doneToday(a))return`<button class="check done" style="background:${a.color}" data-act="detail" data-id="${a.id}" aria-label="${esc(a.name)} logged today">${CHECK}</button>`;
  return`<button class="lbtn${a.tier==='Guided'?'':''}" style="background:${a.color}" data-act="log" data-id="${a.id}">${a.tier==='Guided'?'Start':'Log'}</button>`;
 }
-/* One-time tips above a list (F-105). Today and Activities each have their own (tipToday, tipActs); each goes away for good once it is closed or the gesture has been used on that tab. */
+/* One-time tips above a list (F-105). Today and Activities each have their own (tipToday, tipActs); each stays until its ✕ is tapped, then is gone for good (Daniel, Dec 19). */
 const holdTip=(k,t)=>P()[k]?'':`<div class="tip"><span>${t}</span><button data-act="tipx" data-k="${k}" aria-label="Hide this tip">✕</button></div>`;
 function today(){
  const as=data.activities,due=as.filter(dueToday),done=due.filter(a=>doneToday(a)||(a.perDay>1?todayCount(a)>=a.perDay:false)).length,dn=due.length;
@@ -2197,7 +2197,7 @@ document.addEventListener('pointerdown',e=>{
  const hs=e.target.closest('[data-holdsess]');
  if(hs){const sid=hs.dataset.holdsess;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{lp=null;suppressClick=true;addEventListener('pointerup',()=>setTimeout(()=>suppressClick=false,80),{once:true});ui.hkmenu=sid;render()},450)};return}
  const ha=e.target.closest('[data-holdact]');
- if(ha&&!e.target.closest('.lbtn,.check,.swdel')){const id=ha.dataset.holdact;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{lp=null;if(sw&&sw.h)return;sw=null;suppressClick=true;addEventListener('pointerup',()=>setTimeout(()=>suppressClick=false,80),{once:true});closeSwipes();ui.actmenu=id;{const tk=ui.tab==='programs'?'tipActs':'tipToday';if(!P()[tk]){P()[tk]=1;save()}}render()},450)};return}
+ if(ha&&!e.target.closest('.lbtn,.check,.swdel')){const id=ha.dataset.holdact;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{lp=null;if(sw&&sw.h)return;sw=null;suppressClick=true;addEventListener('pointerup',()=>setTimeout(()=>suppressClick=false,80),{once:true});closeSwipes();ui.actmenu=id;render()},450)};return}
  const hb=e.target.closest('[data-hold]');
  if(hb){const id=hb.dataset.hold;lp={x:e.clientX,y:e.clientY,t:setTimeout(()=>{lp=null;suppressClick=true;setTimeout(()=>suppressClick=false,900);const a=act(id);openLog(a);if(ui.sheet&&ui.sheet.mode==='log'&&ui.sheet.id===id){ui.sheet.more=true;render()}},450)};return}
  const c=e.target.closest('[data-lp]');
