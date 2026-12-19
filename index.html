@@ -1161,7 +1161,7 @@ function menuHTML(){
  return'';
 }
 /* ---------- Programs: your activities and templates, with search, sort and categories ---------- */
-const PSORT=[['custom','Same order as Today'],['name','Name'],['recent','Last logged'],['added','Date added']];
+const PSORT=[['custom','Same order as Today tab'],['name','Name'],['recent','Last logged'],['added','Date added']];
 const TSORT=[['featured','Featured'],['name','Name'],['cat','Category']];
 const TCATS=()=>['All',...new Set(tplShown((ui.pq||'').trim()).map(t=>t.cat))];
 const lastLog=a=>{const ss=sessOf(a.id);return ss.length?ss[ss.length-1].date:''};
