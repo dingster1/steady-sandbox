@@ -761,9 +761,13 @@ function metric(a){
  const ck=a.chartKey&&a.fields.find(f=>f.key===a.chartKey);
  if(ck&&ss.length){const val=x=>ck.type==='sets'?Math.max(0,...(x.values[ck.key]||[]).map(y=>+y.weight||0)):+x.values[ck.key]||0;const xs=ss.filter(x=>x.values[ck.key]!==undefined&&x.values[ck.key]!=='').map(val);
   if(xs.length)return{label:ck.type==='sets'?`Heaviest set, ${ck.label}`:ck.label,value:r1(xs[xs.length-1])+(ck.type==='sets'?' '+(ck.unit||'lb'):ck.unit?' '+ck.unit:''),sub:`Last ${Math.min(xs.length,30)} sessions`,series:xs.slice(-30)}}
- if(id==='puppy'&&ss.length){const days=[];for(let i=13;i>=0;i--){const k=key(addDays(NOW,-i));const fa=a.fields.find(f=>f.key==='amount');days.push(r1(ss.filter(x=>x.date===k).reduce((t,x)=>t+(valIn(x,fa)||0),0)))}
+ if(id==='puppy'&&ss.length){const fa=a.fields.find(f=>f.key==='amount'),days=[],meals=[];let mixed=false;
+  for(let i=13;i>=0;i--){const k=key(addDays(NOW,-i)),d=ss.filter(x=>x.date===k);meals.push(d.length);days.push(r1(d.reduce((t,x)=>{const v=valIn(x,fa);if(v===null&&x.values.amount!=null&&x.values.amount!=='')mixed=true;return t+(v||0)},0)))}
   const low=ss.filter(x=>parse(x.date)>=addDays(NOW,-7)&&['Half','A little','None'].includes(x.values.ate)).length;
-  const un=a.fields.find(f=>f.key==='amount').unit;return{label:'Food today',value:`${r1(days[13])} ${un==='cups'&&r1(days[13])==1?'cup':un} · ${todayCount(a)} of ${a.perDay} meals`,sub:low?`${low} meal${low>1?'s':''} in the last 7 days eaten half or less. Line shows ${un} per day.`:`Ate well all week. Line shows ${un} per day.`,series:days}}
+  /* today's food, one total per unit; units that convert (cups and tbsp, g and oz) are added together */
+  const tot=[];ss.filter(x=>x.date===TODAY&&x.values.amount!=null&&x.values.amount!=='').forEach(x=>{const u=unitOf(x,fa),v=+x.values.amount||0,g=tot.find(o=>o.u===u||canConvert(u,o.u));if(g)g.v+=g.u===u?v:convert(v,u,g.u);else tot.push({u,v})});
+  const un=fa.unit,amt=tot.length?tot.map(o=>`${r1(o.v)} ${uWord(r1(o.v),o.u)}`).join(' + '):`0 ${un}`,line=mixed?'meals per day':`${un} per day`;
+  return{label:'Food today',value:`${amt} · ${todayCount(a)} of ${a.perDay} meals`,sub:(low?`${low} meal${low>1?'s':''} in the last 7 days eaten half or less.`:'Ate well all week.')+` Line shows ${line}.`,series:mixed?meals:days}}
  if(hasWorkout(a)&&ss.length&&wkOf(ss[ss.length-1]).length){const ex=chartEx(a);const es=ss.map(s=>wkOf(s).find(e=>e.name===ex)).filter(Boolean),xs=es.map(e=>e1rmSets(e.sets)).filter(v=>v>0);
   if(!xs.length&&es.length){const rs=es.map(e=>e.sets.reduce((t,x)=>t+(+x.reps||0),0)),t=exInfo(ex).m==='t';return{label:`${ex}, total ${t?'seconds':'reps'} per session`,value:rs[rs.length-1]+(t?' s':' reps'),sub:`Up ${rs[rs.length-1]-rs[0]} since you started.`,series:rs}}
   if(xs.length)
@@ -787,7 +791,7 @@ function summary(a,s){
   case'music':{const L=pcOf(s),m=v.minutes!==undefined?v.minutes:pcMin(L);if(!L.length)return`${m||0} min`;return a.program?`${L.map(e=>`${e.name} ${e.tempo}`).join(', ')} bpm · ${m} min`:`${L.map(e=>e.name).join(', ')} · ${m} min`}
   case'espresso':return`${v.dose} g → ${v.yield} g, ${v.time} s${v.flavor?', '+v.flavor.toLowerCase():v.taste?`, taste ${v.taste}/5`:''}`;
   case'pills':return v.dose?`${v.dose}: ${medsAt(a,v.dose).map(m=>m.name).join(', ')||'dose'}`:'Dose';
-  case'puppy':{const fa=a.fields.find(f=>f.key==='amount'),u=unitOf(s,fa);return`${v.meal}: ${v.amount} ${u==='cups'&&+v.amount===1?'cup':u}, ate ${String(v.ate).toLowerCase()}`}
+  case'puppy':{const fa=a.fields.find(f=>f.key==='amount'),u=unitOf(s,fa);return`${v.meal}: ${v.amount} ${uWord(v.amount,u)}, ate ${String(v.ate).toLowerCase()}`}
  }
  return a.fields.filter(f=>!f.hidden&&f.type!=='note').map(f=>{const x=v[f.key];if(x===undefined||x===''||x===null)return'';if(f.multi&&Array.isArray(x))return x.join(', ');if(f.key==='minutes'&&a.templateId==='running'&&paceOf(v))return`${x} min, ${paceOf(v)} pace`;if(f.type==='boolean')return x?'Done':'Skipped';if(f.type==='workout')return x.length?`${wkNames(x)}`:'';if(f.type==='pieces')return x.length?x.map(e=>`${e.name} ${e.tempo}`).join(', ')+' bpm':'';if(f.type==='sets')return x.length?`${x.length} sets, top ${Math.max(...x.map(y=>+y.weight||0))} ${f.unit||'lb'}`:'';if(f.type==='rating')return`${f.label} ${x}/${f.max??5}`;const u=unitOf(s,f);return x+(u?' '+u:'')}).filter(Boolean).slice(0,3).join(', ')||'Done';
 }
@@ -993,7 +997,7 @@ function agoTxt(ms){const m=Math.max(0,Math.round((Date.now()-ms)/6e4));return m
 function lastFed(a){const ss=sessOf(a.id).filter(x=>x.at);if(!ss.length)return null;const x=ss.reduce((b,y)=>y.at>b.at?y:b),yk=key(addDays(NOW,-1));
  return{x,when:(x.date===TODAY?'':x.date===yk?'yesterday ':shortDay(x.date)+' ')+clockOf(x.at),ago:x.date===TODAY?agoTxt(x.at):''}}
 function fedHTML(a){const L=lastFed(a);if(!L)return'';const v=L.x.values,fa=a.fields.find(f=>f.key==='amount'),u=fa?unitOf(L.x,fa):'',mf=a.fields.find(f=>f.key==='meal'),meals=(mf&&mf.options?mf.options.filter(o=>o!=='Snack'):['Breakfast','Lunch','Dinner']).slice(0,a.perDay||3),td=sessOf(a.id).filter(x=>x.date===TODAY);
- return`<div class="metric fedcard"><small style="color:var(--sub)">Last fed</small><div><b>${esc(v.meal||'Meal')} · ${esc(L.when)}</b></div><small style="color:var(--sub)">${[L.ago,v.ate?`ate ${String(v.ate).toLowerCase()}`:'',v.amount?`${v.amount} ${u==='cups'&&+v.amount===1?'cup':u}`:''].filter(Boolean).map(esc).join(' · ')}</small><div class="fedchips" role="list" aria-label="Today's meals">${meals.map(mn=>{const d=td.find(x=>x.values.meal===mn);return`<span role="listitem" class="${d?'on':''}" style="${d?`background:${a.color};color:#fff`:''}">${d?'✓ ':''}${esc(mn)}${d&&d.at?` ${clockOf(d.at)}`:''}</span>`}).join('')}</div></div>`}
+ return`<div class="metric fedcard"><small style="color:var(--sub)">Last fed</small><div><b>${esc(v.meal||'Meal')} · ${esc(L.when)}</b></div><small style="color:var(--sub)">${[L.ago,v.ate?`ate ${String(v.ate).toLowerCase()}`:'',v.amount?`${v.amount} ${uWord(v.amount,u)}`:''].filter(Boolean).map(esc).join(' · ')}</small><div class="fedchips" role="list" aria-label="Today's meals">${meals.map(mn=>{const d=td.find(x=>x.values.meal===mn);return`<span role="listitem" class="${d?'on':''}" style="${d?`background:${a.color};color:#fff`:''}">${d?'✓ ':''}${esc(mn)}${d&&d.at?` ${clockOf(d.at)}`:''}</span>`}).join('')}</div></div>`}
 function hkCard(a){return`<div class="list" style="margin-top:12px">${hkRow(a)}</div>`}
 function hkExcl(a){const X=(data.hkx||[]).filter(x=>x.activityId===a.id);if(!X.length)return'';const W=LIVE[a.templateId].word;
  return ui.hkshow?`<p class="sec">Excluded from Apple Health · not counted</p><div class="hist">${X.map(x=>`<div class="sw"><div class="swmain hkoff"><b>${esc(summary(a,x))}<small class="hktag">${fmtDay(x.date)}</small></b><button class="linkb" data-act="hkinc" data-sid="${x.id}">Include again</button></div></div>`).join('')}</div><button class="linkb" data-act="hkshowtog" style="margin:4px 2px">Hide excluded</button>`:`<button class="linkb" data-act="hkshowtog" style="margin:6px 2px">${X.length} excluded ${W}${X.length>1?'s':''} · Show</button>`}
@@ -1249,7 +1253,7 @@ function openLog(a){
  if(hasPieces(a)&&a.program){const L=musicPlan(a);v.pieces=L.map(e=>({name:e.name,tempo:e.tempo,clean:0,minutes:lastPieceMin(a,e.name)}));v.minutes=pcMin(v.pieces);pre.delete('pieces');prompt=L.length?`Tempo ladder: ${pcList(L)}. Play each ${cleanN(a)} ${cleanN(a)===1?'time':'times'} cleanly, then mark the clean plays. Add or remove pieces below.`:`Add the pieces you're practicing today.`}
  else if(hasPieces(a)){const L=musicPlan(a);v.pieces=L.map(e=>({name:e.name,tempo:0,clean:0,minutes:lastPieceMin(a,e.name)}));v.minutes=pcMin(v.pieces);pre.delete('pieces');prompt=L.length?`Same as last time: ${L.map(e=>e.name).join(', ')}. Add or remove below.`:`Add what you're working on today.`}
  if(a.templateId==='espresso'&&modeOf(a)==='guided'){prompt=espressoAdvice(a);const g=espressoGrind(a);if(g!=null&&g!==v.grind){v.grind=g;prompt+=' Grind is set to the suggestion.'}}
- if(a.templateId==='puppy'){v.meal=mealNext(a);prompt=nextAction(a)}
+ if(a.templateId==='puppy'){v.meal=mealNext(a);prompt=nextAction(a);const m=foodMemo(a,v.food),fa=a.fields.find(f=>f.key==='amount');if(m&&fa){if(m.unit!==fa.unit)v._u={amount:m.unit};v.amount=m.amount;pre.add('amount')}}
  ui.sheet={mode:'log',id:a.id,v,pre,more:false,prompt,fresh:true,startedAt:Date.now(),draftId:'d'+Date.now()};ui.min=false;render();
 }
 function control(f,v,color){
@@ -1265,7 +1269,7 @@ function control(f,v,color){
  if(f.key==='minutes'&&ui.sheet&&ui.sheet.v.pieces&&hasPieces(act(ui.sheet.id))){const L=ui.sheet.v.pieces.filter(e=>e.name);return`<div class="pctotal"><b>${pcMin(ui.sheet.v.pieces)} min</b><span>${L.length?'Sum of '+L.map(e=>`${esc(e.name)} ${e.minutes||0}`).join(' + '):'Adds up as you set time on each piece'}</span></div>`}
  if(f.key==='minutes'&&ui.sheet&&act(ui.sheet.id).templateId==='running'&&ui.sheet.v){const u=(act(ui.sheet.id).fields.find(x=>x.key==='distance')||{}).unit||'mi',p=paceOf(ui.sheet.v);return`<div class="stepper"><button data-act="step" data-f="minutes" data-d="-1" aria-label="Less time">−</button><input inputmode="decimal" data-in="minutes" value="${esc(val??'')}" placeholder="${f.default!=null?esc(f.default):'0'}" aria-label="Duration"><button data-act="step" data-f="minutes" data-d="1" aria-label="More time">+</button><span>min</span></div><p class="ratio" id="pace">${p?`Pace ${p} per ${u}`:'Pace shows once distance and time are in.'}</p>`}
  if(f.key==='yield'&&ui.sheet&&act(ui.sheet.id).templateId==='espresso'){const d0=+ui.sheet.v.dose,y0=+ui.sheet.v.yield;return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease yield">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder="${f.default!=null?esc(f.default):'0'}" aria-label="Yield"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase yield">+</button><span>g</span></div><p class="ratio" id="ratio">${ratioTxt(ui.sheet.v)}</p>`}
- if(['integer','decimal','duration'].includes(f.type))return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease ${esc(f.label)}">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder="${f.key==='distance'||f.optional?'':f.default!=null?esc(f.default):'0'}" aria-label="${esc(f.label)}${f.key==='distance'?', optional':''}"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase ${esc(f.label)}">+</button>${f.key==='amount'&&UNITS[f.unit]&&ui.sheet&&!ui.sheet.edit?`<button class="ubtn" data-act="upick" data-f="${f.key}" aria-expanded="${ui.sheet.upick===f.key}" aria-label="Unit: ${esc(f.unit)}. Change unit">${esc(f.unit)} <i>⌄</i></button>`:`<span>${esc(ui.sheet&&ui.sheet.edit?unitOf(data.sessions.find(x=>x.id===ui.sheet.edit),f):f.unit||'')}</span>`}</div>${f.key==='amount'&&ui.sheet&&ui.sheet.upick===f.key?`<div class="uchips ulog" role="group" aria-label="Measured in">${LOG_UNITS.map(u=>`<button class="${f.unit===u?'on':''}" style="${f.unit===u?'background:var(--tintbg);color:#fff':''}" data-act="uset" data-f="${f.key}" data-v="${u}">${u}</button>`).join('')}</div><p class="fhint">Applies from now on. Earlier entries keep their own unit.</p>`:''}${f.key==='distance'?'<p class="fhint">Not sure? Leave it blank.</p>':''}`;
+ if(['integer','decimal','duration'].includes(f.type))return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease ${esc(f.label)}">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder="${f.key==='distance'||f.optional?'':f.default!=null?esc(f.default):'0'}" aria-label="${esc(f.label)}${f.key==='distance'?', optional':''}"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase ${esc(f.label)}">+</button>${f.key==='amount'&&LOG_UNITS.includes(f.unit)&&ui.sheet?`<button class="ubtn" data-act="upick" data-f="${f.key}" aria-expanded="${ui.sheet.upick===f.key}" aria-label="Unit: ${esc(shU(f))}. Change unit">${esc(shU(f))} <i>⌄</i></button>`:`<span>${esc(ui.sheet&&ui.sheet.edit?unitOf(data.sessions.find(x=>x.id===ui.sheet.edit),f):f.unit||'')}</span>`}</div>${f.key==='amount'&&ui.sheet&&ui.sheet.upick===f.key?`<div class="uchips ulog" role="group" aria-label="Measured in">${LOG_UNITS.map(u=>`<button class="${shU(f)===u?'on':''}" aria-pressed="${shU(f)===u}" style="${shU(f)===u?'background:var(--tintbg);color:#fff':''}" data-act="uset" data-f="${f.key}" data-v="${u}">${u}</button>`).join('')}</div><p class="fhint">${ui.sheet.edit?'Changes this entry only.':act(ui.sheet.id).fields.some(x=>x.key==='food')?'Each food remembers its own unit and amount. Pick the food next time and they fill in.':'Saved with this entry.'}</p>`:''}${f.key==='distance'?'<p class="fhint">Not sure? Leave it blank.</p>':''}`;
  if(f.type==='rating'){let h='';for(let i=f.min??1;i<=(f.max??5);i++)h+=`<button class="${val===i?'on':''}" style="${val===i?'background:'+color:''};min-width:44px" data-act="set" data-f="${f.key}" data-v="${i}">${i}</button>`;return`<div class="seg">${h}</div>`}
  if(f.type==='choice'&&f.multi){const S=Array.isArray(val)?val:val?[val]:[];return`<div class="seg">${f.options.map(o=>`<button class="${S.includes(o)?'on':''}" style="${S.includes(o)?'background:'+color:''}" data-act="setm" data-f="${f.key}" data-v="${esc(o)}" aria-pressed="${S.includes(o)}">${esc(o)}</button>`).join('')}</div>`}
  if(f.type==='choice')return`<div class="seg">${f.options.map(o=>`<button class="${val===o?'on':''}" style="${val===o?'background:'+color:''}" data-act="set" data-f="${f.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -1340,7 +1344,16 @@ function createHTML(){
 
 /* ---------- Units: conversions within the same kind (volume or weight), and a sensible +/- step for each ---------- */
 const UNITS={cups:['vol',236.588,.25],tbsp:['vol',14.787,.5],tsp:['vol',4.929,.5],'fl oz':['vol',29.574,.5],ml:['vol',1,10],g:['wt',1,5],oz:['wt',28.3495,.5],lb:['wt',453.592,.1],kg:['wt',1000,.05]};
-const LOG_UNITS=['cups','tbsp','g','oz','ml'];
+const LOG_UNITS=['cups','tbsp','g','oz','ml','cans','pouches','scoops'],COUNT_STEP={cans:.5,pouches:.5,scoops:.5};
+const uStep=u=>UNITS[u]?UNITS[u][2]:COUNT_STEP[u]||1,uOne={cups:'cup',cans:'can',pouches:'pouch',scoops:'scoop'},uWord=(n,u)=>+n===1&&uOne[u]?uOne[u]:u;
+/* F-78: the unit belongs to what you are logging (each food remembers its own), not to the whole activity. The sheet keeps it in v._u, the same place sessions do. */
+const shU=f=>{const sh=ui.sheet;return(sh&&sh.v&&sh.v._u&&sh.v._u[f.key])||f.unit||''};
+const fEff=f=>{const u=shU(f);return u&&u!==f.unit?{...f,unit:u,step:uStep(u)}:f};
+const setShU=(sh,f,u)=>{if(u&&u!==f.unit){sh.v._u=sh.v._u||{};sh.v._u[f.key]=u}else if(sh.v._u){delete sh.v._u[f.key];if(!Object.keys(sh.v._u).length)delete sh.v._u}};
+function foodMemo(a,food){const t=String(food||'').trim().toLowerCase(),fa=a.fields.find(f=>f.key==='amount');if(!t||!fa)return null;const ss=sessOf(a.id);for(let i=ss.length-1;i>=0;i--){const x=ss[i];if(String(x.values.food||'').trim().toLowerCase()===t&&x.values.amount!=null&&x.values.amount!=='')return{unit:unitOf(x,fa),amount:+x.values.amount}}return null}
+/* Picking a food on a new entry brings its unit and usual amount, unless you already typed an amount. Editing a saved entry never changes numbers by itself. */
+function applyFood(sh,food){const a=act(sh.id),fa=a.fields.find(f=>f.key==='amount');if(!fa||sh.edit||!a.fields.some(f=>f.key==='food'))return false;const m=foodMemo(a,food);if(!m)return false;
+ const untouched=sh.v.amount==null||sh.v.amount===''||sh.pre.has('amount');setShU(sh,fa,m.unit);if(untouched){sh.v.amount=m.amount;sh.pre.add('amount')}return true}
 const UNIT_CHIPS=['cups','tbsp','tsp','fl oz','ml','g','oz','lb','kg'];
 const canConvert=(a,b)=>UNITS[a]&&UNITS[b]&&UNITS[a][0]===UNITS[b][0];
 const convert=(v,a,b)=>canConvert(a,b)?Math.round(v*UNITS[a][1]/UNITS[b][1]*100)/100:v;
@@ -1787,15 +1800,13 @@ document.addEventListener('click',e=>{
   case'more':sh.more=true;break;
   case'set':{const f=act(sh.id).fields.find(x=>x.key===d.f);let v=d.v;if(f.type==='boolean')v=v==='true';if(f.type==='rating')v=+v;sh.v[d.f]=v;sh.pre.delete(d.f);
    if(act(sh.id).templateId==='strength'&&d.f==='exercise'){const prev=[...sessOf(sh.id)].reverse().find(s=>s.values.exercise===v);if(prev){sh.v.sets=clone(prev.values.sets);sh.prompt=`Prefilled from your last ${v}.`}}break}
-  case'ddpick':{sh.v[d.f]=d.v;sh.pre.delete(d.f);break}
+  case'ddpick':{sh.v[d.f]=d.v;sh.pre.delete(d.f);if(d.f==='food')applyFood(sh,d.v);break}
   case'ddedit':sh.ddedit=sh.ddedit===d.f?null:d.f;break;
   case'ddhide':{const A=act(sh.id);A.hid=A.hid||{};(A.hid[d.f]=A.hid[d.f]||[]).push(String(d.v).toLowerCase());if(!recentText(sh.id,d.f).length)sh.ddedit=null;save();break}
   case'upick':sh.upick=sh.upick===d.f?null:d.f;break;
-  case'uset':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f),from=f.unit;sh.upick=null;if(from===d.v)break;
-   sessOf(A.id).forEach(x=>{if(x.values[f.key]===undefined||x.values[f.key]===''||(x.values._u&&x.values._u[f.key]))return;x.values._u=x.values._u||{};x.values._u[f.key]=from});
-   f.unit=d.v;f.step=UNITS[d.v][2];f.default=canConvert(from,d.v)?convert(+f.default||1,from,d.v):d.v==='g'?50:d.v==='ml'?100:1;
-   if(sh.v[f.key]!=null&&sh.v[f.key]!==''){if(canConvert(from,d.v))sh.v[f.key]=num(convert(+sh.v[f.key],from,d.v),f);else{delete sh.v[f.key]}}sh.pre.delete(f.key);save();break}
-  case'step':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f);if(A.program&&d.f==='tempo'){sh.v.tempo=Math.max(20,tempoMove(A,+sh.v.tempo||0,+d.d));sh.pre.delete('tempo');break}sh.v[d.f]=Math.max(0,num((sh.v[d.f]==null||sh.v[d.f]===''?(f.default??0):+sh.v[d.f])+(sh.v[d.f]==null||sh.v[d.f]===''?0:(+d.d)*(f.step||1)),f));sh.pre.delete(d.f);break}
+  case'uset':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f),from=shU(f);sh.upick=null;if(from===d.v)break;const had=sh.v[f.key]!=null&&sh.v[f.key]!=='';setShU(sh,f,d.v);
+   if(had&&canConvert(from,d.v))sh.v[f.key]=num(convert(+sh.v[f.key],from,d.v),fEff(f));else if(!had||sh.pre.has(f.key)){delete sh.v[f.key]}sh.pre.delete(f.key);break}
+  case'step':{const A=act(sh.id),f=fEff(A.fields.find(x=>x.key===d.f));if(A.program&&d.f==='tempo'){sh.v.tempo=Math.max(20,tempoMove(A,+sh.v.tempo||0,+d.d));sh.pre.delete('tempo');break}sh.v[d.f]=Math.max(0,num((sh.v[d.f]==null||sh.v[d.f]===''?(f.default??0):+sh.v[d.f])+(sh.v[d.f]==null||sh.v[d.f]===''?0:(+d.d)*(f.step||1)),f));sh.pre.delete(d.f);break}
   case'sstep':{const S=d.e!==undefined?sh.v.workout[+d.e].sets:sh.v.sets,x=S[+d.i];x[d.c]=Math.max(0,x[d.c]+(+d.d)*(d.c==='weight'?wInc(act(sh.id)):1));break}
   case'addset':{const s=d.e!==undefined?sh.v.workout[+d.e].sets:sh.v.sets;s.push(clone(s[s.length-1]||{reps:5,weight:45}));break}
   case'delset':{const e=d.e!==undefined?+d.e:null,S=e===null?sh.v.sets:sh.v.workout[e].sets,i=+d.i,[x]=S.splice(i,1);sh.pre.delete(e===null?'sets':'workout');toast(`Set ${i+1}${e===null?'':' of '+sh.v.workout[e].name} deleted.`,'set');ui.toast.undoSet={e,i,x};break}
@@ -2052,7 +2063,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
  const t=e.target,sh=ui.sheet,b=ui.builder;
- {const im=t.getAttribute&&t.getAttribute('inputmode');if(im==='numeric'||im==='decimal'){const f=sh&&t.dataset.in?act(sh.id).fields.find(x=>x.key===t.dataset.in):null,dp=im==='numeric'?0:f?decOf(f):2;
+ {const im=t.getAttribute&&t.getAttribute('inputmode');if(im==='numeric'||im==='decimal'){const f0=sh&&t.dataset.in?act(sh.id).fields.find(x=>x.key===t.dataset.in):null,f=f0?fEff(f0):null,dp=im==='numeric'?0:f?decOf(f):2;
    let v=t.value.replace(',','.').replace(/[^\d.]/g,'');const i=v.indexOf('.');if(i>=0)v=dp?v.slice(0,i+1)+v.slice(i+1).replace(/\./g,'').slice(0,dp):v.slice(0,i);if(v!==t.value)t.value=v}}
  if(t.dataset.in!==undefined)setTimeout(liveCalc,0);
  if(sh&&sh.v&&sh.v.pieces){if(t.dataset.pn!==undefined){sh.v.pieces[+t.dataset.pn].name=t.value;saveDraft&&saveDraft();return}if(t.dataset.pin!==undefined){sh.v.pieces[+t.dataset.pin][t.dataset.c]=Math.max(0,parseInt(t.value)||0);if(t.dataset.c==='minutes'){sh.v.minutes=pcMin(sh.v.pieces);const el=document.querySelector('.pctotal b'),sp=document.querySelector('.pctotal span');if(el)el.textContent=sh.v.minutes+' min';const L=sh.v.pieces.filter(e=>e.name);if(sp&&L.length)sp.textContent='Sum of '+L.map(e=>`${e.name} ${e.minutes||0}`).join(' + ')}return}}
@@ -2072,7 +2083,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.pk){sh.q=t.value;const tmp=document.createElement('div');tmp.innerHTML=pickerHTML(sh);document.getElementById('pklist').replaceWith(tmp.querySelector('#pklist'));return}
  if(t.dataset.cin){sh[t.dataset.cin]=t.value;return}
  if(t.dataset.dd)fillDD(t);
- if(t.dataset.in){const f=act(sh.id).fields.find(x=>x.key===t.dataset.in);sh.v[f.key]=['text','note'].includes(f.type)?t.value:num(t.value,f);sh.pre.delete(f.key);const bh=document.getElementById('beanhint');if(bh)bh.innerHTML=beanHint(act(sh.id),sh);return}
+ if(t.dataset.in){const f=act(sh.id).fields.find(x=>x.key===t.dataset.in);sh.v[f.key]=['text','note'].includes(f.type)?t.value:num(t.value,fEff(f));sh.pre.delete(f.key);const bh=document.getElementById('beanhint');if(bh)bh.innerHTML=beanHint(act(sh.id),sh);return}
  if(t.dataset.sin!==undefined){const S=t.dataset.e!==undefined?sh.v.workout[+t.dataset.e].sets:sh.v.sets;S[+t.dataset.sin][t.dataset.c]=num(t.value);}
  saveDraft();
 });
@@ -2126,8 +2137,9 @@ document.addEventListener('focusin',e=>{const ft=e.target;if(ft.tagName==='INPUT
 if(e.target.dataset&&e.target.dataset.dd){e.target.dataset.orig=e.target.value;fillDD(e.target)}});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.dd){const dd=e.target.parentElement.querySelector('.dd');setTimeout(()=>dd&&dd.classList.remove('open'),120)}});
 document.addEventListener('pointerdown',e=>{const o=e.target.closest('.ddo');if(!o)return;e.preventDefault();const inp=o.closest('.ddw').querySelector('input'),sh=ui.sheet;
- inp.value=o.dataset.v;if(sh){sh.v[inp.dataset.in]=o.dataset.v;saveDraft()}o.closest('.dd').classList.remove('open');inp.blur();suppressClick=true;setTimeout(()=>suppressClick=false,300)},true);
-document.addEventListener('change',e=>{if(ui.builder&&e.target.dataset&&e.target.dataset.bu!==undefined){ui.builder.fields[+e.target.dataset.bu].unitMode=null;render()}});
+ inp.value=o.dataset.v;let ap=false;if(sh){sh.v[inp.dataset.in]=o.dataset.v;if(inp.dataset.in==='food')ap=applyFood(sh,o.dataset.v);saveDraft()}o.closest('.dd').classList.remove('open');inp.blur();if(ap)setTimeout(render,0);suppressClick=true;setTimeout(()=>suppressClick=false,300)},true);
+document.addEventListener('change',e=>{if(ui.sheet&&e.target.dataset&&e.target.dataset.in==='food'&&applyFood(ui.sheet,e.target.value)){saveDraft();render();return}
+ if(ui.builder&&e.target.dataset&&e.target.dataset.bu!==undefined){ui.builder.fields[+e.target.dataset.bu].unitMode=null;render()}});
 /* Swipe left on a recent session to reveal Delete.
    Like iPhone Mail: while Delete is showing, the next tap anywhere else only closes it (that tap does nothing else). */
 let sw=null;
