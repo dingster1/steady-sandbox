@@ -338,6 +338,7 @@ textarea.tin{min-height:70px;resize:vertical}
 .mini button{position:relative;z-index:1}.mini input{flex:1;min-width:0;width:auto;margin:0 -8px;padding:0}.mini input.long{font-size:14px;letter-spacing:-.02em}
 /* Design review 2: a real second button in the start popup */
 .wpop .wpsec{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:14px;border:1.5px solid var(--wc,var(--tint));background:var(--card);color:var(--text);font-size:17px;font-weight:600}
+.dprow.dpadd{color:var(--tint);font-weight:600}
 </style>
 </head>
 <body>
@@ -1412,7 +1413,7 @@ function modalHTML(){
   ${hasSlots(a)?'':a.counterKey?`<div class="gper"><span>Daily target</span><div class="stepper"><button data-act="goalper" data-d="-1" aria-label="Lower the daily target">−</button><b aria-live="polite">${g.per}</b><button data-act="goalper" data-d="1" aria-label="Raise the daily target">+</button><em>${esc((a.fields.find(f=>f.key===a.counterKey)||{}).unit||'')}</em></div>${g.per<=1?`<p class="gl2" style="margin:8px 0 0;text-align:left">At 1 a day this becomes a simple check-off: a check button instead of +1.</p>`:''}</div>`:`<div class="gper"><span>Times a day</span><div class="seg six">${[1,2,3,4,5,6].map(n=>`<button class="${g.per===n?'on':''}" style="${g.per===n?'background:var(--tintbg)':''};min-width:40px" data-act="goalper" data-v="${n}" aria-pressed="${g.per===n}">${n}</button>`).join('')}</div></div><p class="gl2" style="margin:6px 0 0;text-align:left">Most activities are once a day. Use more for things like meals or medication.</p>`}
   <div class="abtns"><button data-act="goalcancel">Cancel</button><button data-act="goalsave" style="font-weight:600">Save</button></div></div>`}
  if(ui.daypick){const{id,k}=ui.daypick,a=act(id),xs=sessOf(id).filter(s=>s.date===k);
-  return`<div class="mdim" data-act="closeday"></div><div class="alert list"><b>${esc(a.name)} · ${fmtDay(k)}</b><p>${xs.length} sessions. Tap one to see or edit it.</p>${xs.map(x=>`<button class="dprow" data-act="opensess" data-sid="${x.id}">${esc(summary(a,x))}<span>›</span></button>`).join('')}<div class="abtns"><button data-act="closeday">Close</button></div></div>`}
+  return`<div class="mdim" data-act="closeday"></div><div class="alert list"><b>${esc(a.name)} · ${fmtDay(k)}</b><p>${xs.length} ${hasSlots(a)?(xs.length===1?'meal':'meals'):(xs.length===1?'session':'sessions')}. Tap one to see or edit it.</p>${xs.map(x=>`<button class="dprow" data-act="opensess" data-sid="${x.id}">${esc(summary(a,x))}<span>›</span></button>`).join('')}<button class="dprow dpadd" data-act="dayadd">${hasSlots(a)?'+ Add a meal to this day':'+ Add another entry for this day'}</button><div class="abtns"><button data-act="closeday">Close</button></div></div>`}
  return'';
 }
 function openLog(a){
@@ -2241,7 +2242,9 @@ document.addEventListener('click',e=>{
   case'goalsel':ui.goal.sel=d.v==='w'?(ui.goal.sel==='d'?'3':ui.goal.sel):d.v;break;
   case'goalcancel':ui.goal=null;break;
   case'goalsave':{const a=act(ui.goal.id),v=ui.goal.sel;if(ui.goal.draft){ui.builder.goal=v;if(!hasSlots(a)&&ui.goal.per)ui.builder.perDay=ui.goal.per;ui.goal=null;break}a.schedule=v==='d'?{type:'daily'}:{type:'weekly',times:+v};if(!hasSlots(a)&&ui.goal.per){const p0=a.perDay||1;a.perDay=ui.goal.per;if(a.counterKey&&p0!==a.perDay){const cf=a.fields.find(f=>f.key===a.counterKey)||{};a.purpose=`${a.perDay} ${cf.unit||a.perDayWord||'times'} a day, one tap at a time.`}if(a.counterKey&&a.perDay<=1)unCounter(a)}save();ui.goal=null;toast(`Goal set to ${goalText(a).toLowerCase()}. Streak updated.`);break}
-  case'day':{const xs=sessOf(d.id).filter(s=>s.date===d.k);if(xs.length===1)openEdit(xs[0].id);else if(xs.length)ui.daypick={id:d.id,k:d.k};break}
+  case'day':{const xs=sessOf(d.id).filter(s=>s.date===d.k),A=act(d.id),multi=A&&(A.perDay>1||hasSlots(A));if(xs.length===1&&!multi)openEdit(xs[0].id);else if(xs.length)ui.daypick={id:d.id,k:d.k};break}
+  /* Add an entry to the day being looked at: the log form opens with that date, and for meals the first one not yet logged that day */
+  case'dayadd':{const A=act(ui.daypick.id),k=ui.daypick.k;ui.daypick=null;openLog(A);const sh=ui.sheet;if(sh&&sh.id===A.id&&!sh.edit&&k!==TODAY){let tm='12:00';if(hasSlots(A)){const got=new Set(sessOf(A.id).filter(x=>x.date===k).map(x=>x.values.meal)),sl=slotsOf(A).find(s=>!got.has(s.name));sh.v.meal=sl?sl.name:'Extra';if(sl&&/^\d\d:\d\d$/.test(sl.t||''))tm=sl.t}sh.when=`${k}T${tm}`}break}
   case'closeday':ui.daypick=null;break;
   case'askdel':{const x=data.sessions.find(s=>s.id===d.sid);if(!x)break;const a=act(x.activityId);ui.confirm={sid:x.id,title:'Delete this session?',msg:`${a.name}, ${fmtDay(x.date)}: ${summary(a,x)}. This can't be undone.`};break}
   case'dodiscardchg':{const t=ui.confirm.target;ui.confirm=null;if(t==='card')ui.card=null;else if(t==='builder')ui.builder=null;else if(t==='med')ui.med=null;else if(t==='rem')ui.rem=null;else if(t==='goal')ui.goal=null;else if(t==='tstep')ui.tstep=null;else{ui.sheet=null;ui.min=false}if(ui._snap)delete ui._snap[t];break}
