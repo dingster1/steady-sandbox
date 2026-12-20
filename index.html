@@ -2127,7 +2127,7 @@ document.addEventListener('click',e=>{
   case'cnone':break;
   case'cdet':ui.card.step='details';ui.card.more=false;break;
   case'cmore':ui.card.more=true;break;
-  case'cpick':{const c=ui.card;c.cur={ft:d.v,label:CARDNAME[d.v]||'',unit:d.v==='amount'?'':undefined,isNew:true,options:''};c.step='field';c.err=null;break}
+  case'cpick':{const c=ui.card;c.cur={ft:d.v,label:CARDNAME[d.v]||'',unit:d.v==='amount'?'':undefined,isNew:true,options:'',sw:d.v==='time'};c.step='field';c.err=null;break}
   case'cfedit':{const c=ui.card;c.cur={...clone(c.fields[+d.i]),idx:+d.i};c.step='field';c.err=null;break}
   case'cfrm':{const c=ui.card;c.fields.splice(+d.i,1);c.err=null;break}
   case'cunit':ui.card.cur.unit=d.v;break;
@@ -2154,7 +2154,7 @@ document.addEventListener('click',e=>{
   case'blstep':ui.builder.coach.ladder.step=d.v==='mark'?'mark':+d.v;break;
   case'blclean':ui.builder.coach.ladder.clean=+d.v;break;
   case'bprog':ui.builder.coach.prog=d.v;break;
-  case'badd':{const b=ui.builder;if(visF(b).length>=8)break;const T=FT[d.v];const one=['workout','pieces'].includes(d.v);if(one&&b.fields.some(f=>f.ft===d.v&&!f.hidden)){toast(`An activity can have one ${T.d} list. Add more items to it when you log.`);break}if(one){const h=b.fields.findIndex(f=>f.ft===d.v&&f.hidden);if(h>=0){b.fields[h].hidden=false;break}}b.fields.push({key:one?d.v:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),label:T.d,ft:d.v,unit:T.unit||'',options:T.options||'',pre:['number','time','pick','text','sets'].includes(d.v),opt:d.v==='note',hidden:false,locked:false,src:null});break}
+  case'badd':{const b=ui.builder;if(visF(b).length>=8)break;const T=FT[d.v];const one=['workout','pieces'].includes(d.v);if(one&&b.fields.some(f=>f.ft===d.v&&!f.hidden)){toast(`An activity can have one ${T.d} list. Add more items to it when you log.`);break}if(one){const h=b.fields.findIndex(f=>f.ft===d.v&&f.hidden);if(h>=0){b.fields[h].hidden=false;break}}b.fields.push({key:one?d.v:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),label:T.d,ft:d.v,unit:T.unit||'',options:T.options||'',pre:['number','time','pick','text','sets'].includes(d.v),opt:d.v==='note',sw:d.v==='time',hidden:false,locked:false,src:null});break}
   case'bpre':{const f=ui.builder.fields[+d.i];f.pre=!f.pre;break}
   case'bopt':{const f=ui.builder.fields[+d.i];f.opt=!f.opt;break}
   case'bsw':{const f=ui.builder.fields[+d.i];f.sw=!f.sw;if(f.sw)toast('Logging this shows Start and Stop. It keeps counting with the phone locked.');break}
