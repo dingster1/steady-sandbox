@@ -323,6 +323,15 @@ textarea.tin{min-height:70px;resize:vertical}
 .asetl .goalrow span{flex:0 0 100%;font-size:13px}.asetl .goalrow b{flex:1 1 auto}
 .grow.lab.mon span.mend{justify-self:end;text-align:right}
 .swact{border-bottom:1px solid var(--sep)}.swact .swmain.tcard{align-items:flex-start;justify-content:flex-start;gap:12px;padding:14px;border-bottom:0;font-size:inherit;min-height:0}.swact .swmain .rt{flex:1;min-width:0}.swact .swmain span{white-space:normal}.swact .swmain b{font-weight:600}
+
+/* F-175: 44 pt touch areas; the visible size of each control is unchanged */
+.rx{width:44px;height:44px;margin:-8px;background:radial-gradient(circle,var(--fill) 14px,transparent 14.5px)}
+.bt{min-height:44px;border:solid transparent;border-width:5px 0;margin:-5px 0;background-clip:padding-box!important}
+.uchips button{min-height:44px;border:solid transparent;border-width:6px 0;margin:-6px 0;background-clip:padding-box!important}
+.addset{min-height:44px;margin:-4px 0}.setck{width:44px;height:44px}.trash{width:44px;height:44px;margin:-2px -5px}
+.unitb{min-width:44px;min-height:44px;border:solid transparent;border-width:11px 0;margin:-11px 0;border-radius:8px/19px;background-clip:padding-box!important}
+.cnsug{min-height:44px;padding:12px 0;margin:-16px 4px -2px}
+.chip button[data-act=cchrm]{min-width:44px;min-height:44px;margin:-12px -12px -12px -8px}
 </style>
 </head>
 <body>
@@ -879,13 +888,13 @@ function summary(a,s){
  const v=s.values;if(!Object.keys(v).some(k=>!k.startsWith('_')&&v[k]!==true&&v[k]!==''&&v[k]!==undefined))return v.note?'Done · '+v.note:'Done';
  switch(hasWorkout(a)?'strength':hasPieces(a)?'music':a.templateId){
   case'reading':return v.pages?`${v.pages} pages`:'Read';
-  case'strength':{const w=wkOf(s);if(!w.length)return'Workout';const n=w.reduce((t,e)=>t+e.sets.length,0);return`${wkNames(w)} · ${n} sets`}
+  case'strength':{const w=wkOf(s);if(!w.length)return'Workout';const n=w.reduce((t,e)=>t+e.sets.length,0);return`${wkNames(w)} · ${n} ${n===1?'set':'sets'}`}
   case'music':{const L=pcOf(s),m=v.minutes!==undefined?v.minutes:pcMin(L);if(!L.length)return`${m||0} min`;const on=v.kit?` · ${v.kit}`:'';return a.program?`${L.map(e=>`${e.name} ${e.tempo}`).join(', ')} bpm · ${m} min${on}`:`${L.map(e=>e.name+(+e.tempo>0?` ${e.tempo} bpm`:'')).join(', ')} · ${m} min${on}`}
   case'espresso':return[G(v.dose)&&G(v.yield)?`${v.dose} g → ${v.yield} g`:G(v.dose)?`${v.dose} g`:G(v.yield)?`${v.yield} g out`:'',G(v.time)?`${v.time} s`:'',v.flavor?v.flavor.toLowerCase():v.taste?`taste ${v.taste}/5`:''].filter(Boolean).join(', ')||'Shot logged';
   case'pills':return v.dose?`${v.dose}: ${medsAt(a,v.dose).map(m=>m.name).join(', ')||'dose'}`:'Dose';
   case'puppy':{const fa=a.fields.find(f=>f.key==='amount'),u=unitOf(s,fa);const b=[v.food||'',G(v.amount)?`${v.amount} ${uWord(v.amount,u)}`:'',v.ate?`ate ${String(v.ate).toLowerCase()}`:'',G(v.treats)&&+v.treats>0?`${v.treats} treat${+v.treats===1?'':'s'}`:'',G(v.weight)?`${v.weight} lb`:''].filter(Boolean);return`${v.meal||'Meal'}${b.length?': '+b.join(', '):''}`}
  }
- return a.fields.filter(f=>!f.hidden&&f.type!=='note').map(f=>{const x=v[f.key];if(x===undefined||x===''||x===null)return'';if(f.multi&&Array.isArray(x))return x.join(', ');if(f.key==='minutes'&&a.templateId==='running'&&paceOf(v))return`${durTxt(x)}, ${paceOf(v)} pace`;if(f.type==='boolean')return x?'Done':'Skipped';if(f.type==='workout')return x.length?`${wkNames(x)}`:'';if(f.type==='pieces')return x.length?x.map(e=>`${e.name} ${e.tempo}`).join(', ')+' bpm':'';if(f.type==='sets')return x.length?`${x.length} sets, top ${Math.max(...x.map(y=>+y.weight||0))} ${f.unit||'lb'}`:'';if(f.type==='rating')return`${f.label} ${x}/${f.max??5}`;const u=unitOf(s,f);if(u==='min'&&typeof x==='number')return durTxt(x);return(typeof x==='number'?x.toLocaleString('en-US'):x)+(u?' '+u:'')}).filter(Boolean).slice(0,3).join(', ')||'Done';
+ return a.fields.filter(f=>!f.hidden&&f.type!=='note').map(f=>{const x=v[f.key];if(x===undefined||x===''||x===null)return'';if(f.multi&&Array.isArray(x))return x.join(', ');if(f.key==='minutes'&&a.templateId==='running'&&paceOf(v))return`${durTxt(x)}, ${paceOf(v)} pace`;if(f.type==='boolean')return x?'Done':'Skipped';if(f.type==='workout')return x.length?`${wkNames(x)}`:'';if(f.type==='pieces')return x.length?x.map(e=>`${e.name} ${e.tempo}`).join(', ')+' bpm':'';if(f.type==='sets')return x.length?`${x.length} ${x.length===1?'set':'sets'}, top ${Math.max(...x.map(y=>+y.weight||0))} ${f.unit||'lb'}`:'';if(f.type==='rating')return`${f.label} ${x}/${f.max??5}`;const u=unitOf(s,f);if(u==='min'&&typeof x==='number')return durTxt(x);return(typeof x==='number'?x.toLocaleString('en-US'):x)+(u?' '+u:'')}).filter(Boolean).slice(0,3).join(', ')||'Done';
 }
 function bests(a){
  const ss=sessOf(a.id),id=a.templateId,out=[];
@@ -1711,8 +1720,10 @@ function a11yPass(){const S=document.getElementById('scr');if(!S)return;
   if(!e.getAttribute('aria-label')){const h=e.querySelector('b,.obq,.big');e.setAttribute('aria-label',e.matches('.lockscr')?'Lock Screen preview. Tap to close.':(h?h.textContent.trim():'Dialog'))}});
  S.querySelectorAll('.toast').forEach(e=>{e.setAttribute('role','status');e.setAttribute('aria-live','polite')});
  S.querySelectorAll('.celeck,.grab').forEach(e=>e.setAttribute('aria-hidden','true'))}
+/* F-176: a timer must never redraw the screen under someone's fingers. With a form open or a box in focus, take away only the banner; the next real redraw catches up. */
+function quietRender(){const a=document.activeElement;if(ui.sheet||ui.card||ui.builder||ui.np||ui.ob||ui.confirm||(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){document.querySelectorAll('#layer .alert.cele,#layer [data-act=celeclose]').forEach(e=>e.remove());return}render()}
 let toastTimer;
-function toast(msg,undo){ui.toast={msg,undo};clearTimeout(toastTimer);toastTimer=setTimeout(()=>{ui.toast=null;render()},4000)}
+function toast(msg,undo){ui.toast={msg,undo};clearTimeout(toastTimer);toastTimer=setTimeout(()=>{ui.toast=null;const e=document.querySelector('#layer .toast');if(e)e.remove()},4000)}
 function prsOf(a,v){if(!Array.isArray(v.workout))return[];const out=[];
  v.workout.forEach(e=>{const m=exInfo(e.name).m,sc=x=>m==='rw'?(+x.weight||0)*(1+(+x.reps||0)/30):(+x.reps||0)+(+x.weight||0)/10;
   const prev=sessOf(a.id).flatMap(s=>wkOf(s).filter(z=>z.name===e.name).flatMap(z=>z.sets));if(!prev.length)return;
@@ -1751,7 +1762,7 @@ function rangeOf(pg){const y=NOW.getFullYear(),m=NOW.getMonth(),t=TODAY;
 const minsOf=x=>+x.values.minutes||(Array.isArray(x.values.pieces)?pcMin(x.values.pieces):0)||+x.values._minutes||0;
 function bestMoment(a,inR,before){const id=a.templateId,n=inR.length;if(!n)return'';
  if(hasWorkout(a)){let best=null;const ex={};inR.forEach(s=>wkOf(s).forEach(e=>{const v=e1rmSets(e.sets);if(v>(ex[e.name]||0))ex[e.name]=v}));Object.entries(ex).forEach(([nm,v])=>{const pre=Math.max(0,...before.flatMap(s=>wkOf(s).filter(e=>e.name===nm).map(e=>e1rmSets(e.sets))));if(pre>0&&v>pre&&(!best||v-pre>best[1]))best=[nm,v-pre]});
-  const sets=inR.reduce((t,s)=>t+wkOf(s).reduce((u,e)=>u+e.sets.length,0),0);return best?`${best[0]} up ${Math.round(best[1])} ${wU(a)} (estimated max) · ${sets} sets`:`${n} ${n===1?'workout':'workouts'} · ${sets} sets`}
+  const sets=inR.reduce((t,s)=>t+wkOf(s).reduce((u,e)=>u+e.sets.length,0),0);return best?`${best[0]} up ${Math.round(best[1])} ${wU(a)} (estimated max) · ${sets} ${sets===1?'set':'sets'}`:`${n} ${n===1?'workout':'workouts'} · ${sets} ${sets===1?'set':'sets'}`}
  if(hasPieces(a)){let best=null;const first={},max={};inR.forEach(s=>pcOf(s).forEach(e=>{if(!e.name||!e.tempo)return;if(first[e.name]==null)first[e.name]=e.tempo}));inR.forEach(s=>pcOf(s).forEach(e=>{if(e.name&&e.tempo>(max[e.name]||0))max[e.name]=e.tempo}));Object.entries(max).forEach(([nm,v])=>{const g=v-(first[nm]||v);if(!best||g>best[1])best=[nm,g,first[nm],v]});const mins=inR.reduce((t,s)=>t+minsOf(s),0);return best&&best[1]>0?`${best[0]} ${best[2]} → ${best[3]} bpm · ${mins} min practiced`:`${mins} min practiced`}
  if(id==='espresso')return`${inR.filter(s=>s.values.flavor==='Balanced').length} of ${n} shots balanced`;
  if(id==='reading'){const p=inR.reduce((t,s)=>t+(+s.values.pages||0),0);return p?`${p.toLocaleString()} pages`:`${n} reading days`}
@@ -2030,7 +2041,7 @@ document.addEventListener('click',e=>{
    /* F-100: a practice needs at least one named piece or some time */
    if(hasPieces(A0)&&!sh.edit){const pcs=(sh.v.pieces||[]).filter(e=>(e.name||'').trim());if(!pcs.length&&!(+sh.v.minutes>0)){toast('Add a piece or some practice time first.');break}}}const v=clone(sh.v);if(!sh.when&&sh.startedAt)v._minutes=Math.round((Date.now()-sh.startedAt)/6e4);const prs=prsOf(act(sh.id),v),pcs0=Array.isArray(v.pieces)?clone(v.pieces):[],mk0=new Set(milestonesOf(act(sh.id)).map(m=>m.key));logSession(sh.id,v,sh.when);const newM=milestonesOf(act(sh.id)).filter(m=>!mk0.has(m.key));if(prs.length&&ui.toast)ui.toast.msg=`🏆 New best: ${prs[0]}${prs.length>1?` and ${prs.length-1} more`:''}`;const la=act(sh.id);ui.sheet=null;ui.min=false;askReminder(la);
    if(!ui.rem&&!sh.when||newM.length&&!ui.rem){const S=streak(la),up=pcs0.filter(e=>e.name&&la.program&&e.clean>=cleanN(la)).map(e=>`${e.name} moves up to ${tempoMove(la,e.tempo,1)} bpm`),nx=nextStep(la);
-    ui.cele={color:la.color,title:`${la.name} saved`,lines:[sh.when&&sh.when.slice(0,10)!==TODAY?`Logged for ${fmtDay(sh.when.slice(0,10))}`:S.n>0?`${S.n} ${S.unit} ${la.schedule.type==='weekly'?'on target':'in a row'}`:la.perDay>1?`${todayCount(la)} of ${la.perDay} ${la.perDayWord||'times'} today`:la.schedule.type==='weekly'?`${wkFrac(la)} this week`:'Logged for today',...newM.map(m=>'🏅 Milestone: '+m.title),...prs.map(x=>'🏆 New best: '+x),...up,...(prs.length||up.length||!nx?[]:[nx.replace('Next:','Next time:')])].slice(0,4)};clearTimeout(window._celeT);window._celeT=setTimeout(()=>{ui.cele=null;render()},3200)}break}
+    ui.cele={color:la.color,title:`${la.name} saved`,lines:[sh.when&&sh.when.slice(0,10)!==TODAY?`Logged for ${fmtDay(sh.when.slice(0,10))}`:S.n>0?`${S.n} ${S.unit} ${la.schedule.type==='weekly'?'on target':'in a row'}`:la.perDay>1?`${todayCount(la)} of ${la.perDay} ${la.perDayWord||'times'} today`:la.schedule.type==='weekly'?`${wkFrac(la)} this week`:'Logged for today',...newM.map(m=>'🏅 Milestone: '+m.title),...prs.map(x=>'🏆 New best: '+x),...up,...(prs.length||up.length||!nx?[]:[nx.replace('Next:','Next time:')])].slice(0,4)};clearTimeout(window._celeT);window._celeT=setTimeout(()=>{ui.cele=null;quietRender()},3200)}break}
   case'tstep':{const a=act(d.id);progSteps(a);ui.tstep={id:a.id,sel:a.program.step,target:a.program.target,clean:cleanN(a)};break}
   case'tclean':ui.tstep.clean=+d.v;break;
   case'tsel':ui.tstep.sel=d.v==='mark'?'mark':+d.v;break;
