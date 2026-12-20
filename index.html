@@ -261,7 +261,7 @@ textarea.tin{min-height:70px;resize:vertical}
 .mini input{width:100%;text-align:center;border:0;background:none;font-size:17px;font-weight:600}
 .more{background:none;border:0;color:var(--tint);font-size:15px;padding:8px 2px;min-height:44px}
 .toast{position:absolute;left:16px;right:16px;bottom:96px;background:#1c1c1e;color:#fff;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;z-index:10;animation:fade .2s;font-size:15px}
-.toast button{background:none;border:0;color:#8fd3be;font-weight:600;min-height:36px}
+.toast button{background:none;border:0;color:#8fd3be;font-weight:600;min-height:44px;min-width:44px}
 .tcard{display:flex;gap:12px;align-items:flex-start;padding:14px;border-bottom:1px solid var(--sep)}
 .tcard:last-child{border:0}
 .tier{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--fill);color:var(--sub);margin-left:6px}
@@ -673,7 +673,8 @@ function hkSync(){if(P().hk!=='on')return 0;let n=0;data.hkx=data.hkx||[];
  if(n)save();return n}
 const sessOf=id=>data.sessions.filter(s=>s.activityId===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0));
 /* Activities logged several times a day (perDay > 1) count a day as done only when all are logged; partial days show lighter */
-const dayCounts=id=>{const c={};sessOf(id).forEach(s=>c[s.date]=(c[s.date]||0)+1);return c};
+/* F-159, F-161: for an activity with named meals, each named meal counts once a day and a Snack never counts. */
+const dayCounts=id=>{const c={},a=act(id);if(a&&hasSlots(a)){const d={};sessOf(id).forEach(s=>{const m=s.values.meal,e=d[s.date]=d[s.date]||{seen:new Set(),n:0};if(m==null||m==='')e.n++;else if(m!=='Snack')e.seen.add(m)});Object.keys(d).forEach(k=>{const n=d[k].seen.size+d[k].n;if(n)c[k]=n});return c}sessOf(id).forEach(s=>c[s.date]=(c[s.date]||0)+1);return c};
 const daysOf=id=>{const a=act(id);if(a&&a.perDay>1){const c=dayCounts(id);return new Set(Object.keys(c).filter(k=>c[k]>=a.perDay))}return new Set(sessOf(id).map(s=>s.date))};
 const partialOf=id=>{const a=act(id);if(!a||!(a.perDay>1))return new Set;const c=dayCounts(id);return new Set(Object.keys(c).filter(k=>c[k]<a.perDay))};
 const todayCount=a=>dayCounts(a.id)[TODAY]||0;
@@ -770,10 +771,12 @@ const pcList=L=>L.map(e=>`${e.name} at ${e.tempo}`).join(', ')+' bpm';
 const G=x=>x!==undefined&&x!==null&&x!==''&&!(typeof x==='number'&&isNaN(x));
 const repTxt=v=>{const b=[G(v.dose)?`${v.dose} g in`:'',G(v.yield)?`${v.yield} g out`:''].filter(Boolean).join(', ');return b||G(v.grind)?`Repeat ${b||'it'}${G(v.grind)?` at grind ${v.grind}`:''}.`:'Repeat what you did.'};
 const aimTxt=v=>G(v.yield)?`Aim for ${v.yield} g out${G(v.time)?` in ${v.time} s`:''}.`:G(v.time)?`Aim for about ${v.time} s.`:'';
-function espressoGrind(a){const ss=sessOf(a.id),l=ss[ss.length-1];if(!l||!G(l.values.grind))return null;const t=a.target,v=l.values;
+/* F-150: the last real shot, skipping one-tap days that carry no numbers or taste */
+const lastShot=a=>{const ss=sessOf(a.id);return[...ss].reverse().find(x=>(v=>G(v.time)||G(v.yield)||v.flavor||G(v.taste))(x.values))||ss[ss.length-1]};
+function espressoGrind(a){const l=lastShot(a);if(!l||!G(l.values.grind))return null;const t=a.target,v=l.values;
  if(v.flavor==='Sour'&&!(v.time>t.timeHi))return r1(v.grind-.5);if(v.flavor==='Bitter'&&!(v.time<t.timeLo))return r1(v.grind+.5);
  return v.time<t.timeLo?r1(v.grind-.5):v.time>t.timeHi?r1(v.grind+.5):v.grind}
-function espressoAdvice(a){const ss=sessOf(a.id),l=ss[ss.length-1];if(!l)return'Pull your first shot and log what you see.';
+function espressoAdvice(a){const l=lastShot(a);if(!l)return'Pull your first shot and log what you see.';
  const v=l.values,t=a.target,g=espressoGrind(a),hasT=G(v.time),tt=hasT?` (${v.time} s)`:'',gr=x=>x!=null?`: ${x}`:'';
  if(v.flavor==='Sour')return hasT&&v.time>t.timeHi?`Last shot tasted sour but ran slow (${v.time} s). Keep the grind and pull a little more out${G(v.dose)?`: ${Math.round(v.dose*2.2)} g`:''}.`:`Last shot tasted sour${tt}. Grind finer${gr(g)}.`;
  if(v.flavor==='Bitter')return hasT&&v.time<t.timeLo?`Last shot tasted bitter but ran fast (${v.time} s). Keep the grind and stop it a little earlier${G(v.dose)?`: ${Math.round(v.dose*1.8)} g out`:''}.`:`Last shot tasted bitter${tt}. Grind coarser${gr(g)}.`;
@@ -835,18 +838,18 @@ function metric(a){
   /* today's food, one total per unit; units that convert (cups and tbsp, g and oz) are added together */
   const tot=[];ss.filter(x=>x.date===TODAY&&x.values.amount!=null&&x.values.amount!=='').forEach(x=>{const u=unitOf(x,fa),v=+x.values.amount||0,g=tot.find(o=>o.u===u||canConvert(u,o.u));if(g)g.v+=g.u===u?v:convert(v,u,g.u);else tot.push({u,v})});
   const un=fa.unit,amt=tot.length?tot.map(o=>`${r2(o.v)} ${uWord(r2(o.v),o.u)}`).join(' + '):`0 ${un}`,line=mixed?'meals per day':`${un} per day`;
-  return{label:'Food today',value:`${amt} · ${todayCount(a)} of ${a.perDay} meals`,sub:(low?`${low} meal${low>1?'s':''} in the last 7 days eaten half or less. `:new Set(ss.filter(x=>parse(x.date)>=addDays(NOW,-7)).map(x=>x.date)).size>=3?'Ate well all week. ':'')+`Line shows ${line}.`,series:mixed?meals:days}}
+  return{label:'Food today',value:`${amt} · ${todayCount(a)} of ${a.perDay} meals`,sub:(low?`${low} meal${low>1?'s':''} in the last 7 days eaten half or less. `:new Set(ss.filter(x=>parse(x.date)>=addDays(NOW,-7)).map(x=>x.date)).size>=3?'Ate well all week. ':'')+(tr=>tr?`${tr} treat${tr===1?'':'s'} today. `:'')(ss.filter(x=>x.date===TODAY).reduce((t,x)=>t+(+x.values.treats||0),0))+(ws=>ws.length?`Weight ${ws[ws.length-1].values.weight} lb${ws.length>1?(d=>d?`, ${d>0?'up':'down'} ${Math.abs(d)} lb since ${fmtDay(ws[0].date)}`:'')(r1(ws[ws.length-1].values.weight-ws[0].values.weight)):''}. `:'')(ss.filter(x=>G(x.values.weight)))+`Line shows ${line}.`,series:mixed?meals:days}}
  if(hasWorkout(a)&&ss.length&&wkOf(ss[ss.length-1]).length){const ex=chartEx(a);const es=ss.map(s=>wkOf(s).find(e=>e.name===ex)).filter(Boolean),xs=es.map(e=>e1rmSets(e.sets)).filter(v=>v>0);
   if(!xs.length&&es.length){const rs=es.map(e=>e.sets.reduce((t,x)=>t+(+x.reps||0),0)),t=exInfo(ex).m==='t';return{label:`${ex}, total ${t?'seconds':'reps'} per session`,value:rs[rs.length-1]+(t?' s':' reps'),sub:`Up ${rs[rs.length-1]-rs[0]} since you started.`,series:rs}}
   if(xs.length)
   return{label:`Estimated 1-rep max, ${ex}`,value:Math.round(xs[xs.length-1])+' '+wU(a),sub:`Up ${Math.round(xs[xs.length-1]-xs[0])} ${wU(a)} since your first logged session`,series:xs}}
- if(hasPieces(a)&&a.program&&ss.length&&focusPiece(a)){const f=focusPiece(a),xs=ss.map(s=>pcOf(s).find(e=>e.name===f)).filter(Boolean).map(e=>e.tempo);if(xs.length)return{label:`Practice tempo, ${f}`,value:xs[xs.length-1]+' bpm',sub:`Up ${xs[xs.length-1]-xs[0]} bpm. Goal is ${a.program.target} bpm.`,series:xs}}
+ if(hasPieces(a)&&a.program&&ss.length&&focusPiece(a)){const f=focusPiece(a),xs=ss.map(s=>pcOf(s).find(e=>e.name===f)).filter(Boolean).map(e=>e.tempo);if(xs.length)return{label:`Practice tempo, ${f}`,value:xs[xs.length-1]+' bpm',sub:`${xs[xs.length-1]-xs[0]>0?`Up ${xs[xs.length-1]-xs[0]} bpm. `:''}Goal is ${a.program.target} bpm.`,series:xs}}
  if(id==='espresso'&&ss.length){const v=ss[ss.length-1].values,T=a.target,rt=+v.dose>0&&+v.yield>0?v.yield/v.dose:0,hasT=G(v.time),okT=!hasT||(v.time>=T.timeLo&&v.time<=T.timeHi),okR=!rt||(rt>=T.ratioLo&&rt<=T.ratioHi);
   const why=[];if(rt&&rt<1)why.push(`You got less espresso out (${v.yield} g) than coffee in (${v.dose} g). Most shots give about twice the dose, so check those numbers.`);else if(rt&&!okR)why.push(`Ratio 1:${r1(rt)} is ${rt<T.ratioLo?'shorter':'longer'} than your 1:2 target.`);if(!okT)why.push(`${v.time} s is ${v.time<T.timeLo?'faster':'slower'} than ${T.timeLo} to ${T.timeHi} s.`);
   const val=[G(v.dose)?`${v.dose} g in`:'',G(v.yield)?`${v.yield} g out`:'',hasT?`${v.time} s`:''].filter(Boolean).join(', ')||'Logged',noR=rt?'':`No ${G(v.yield)?'dose':'yield'} logged, so no ratio. `;
   return{label:'Last shot',value:val,sub:(why.length?noR+why.join(' '):rt?`Ratio 1:${r1(rt)}. On target: about twice the coffee out as in${hasT?`, in ${T.timeLo} to ${T.timeHi} s`:''}.`:noR+(hasT?`${v.time} s is on target.`:'Time the shot to see if it is on target.'))+' Line shows shot time.',series:ss.slice(-20).map(s=>+s.values.time||0)}}
  if(id==='reading'){const wk=ss.filter(s=>parse(s.date)>=addDays(NOW,-7));const p=wk.reduce((t,s)=>t+(+s.values.pages||0),0);
-  return{label:'Pages in the last 7 days',value:p+' pages',sub:`${ss.length} reading days in 8 weeks`,series:ss.slice(-21).map(s=>+s.values.pages||0)}}
+  return{label:'Pages in the last 7 days',value:p+' pages',sub:(n=>`${n} reading day${n===1?'':'s'} in 8 weeks`)(new Set(ss.map(s=>s.date)).size),series:ss.slice(-21).map(s=>+s.values.pages||0)}}
  /* F-120: now that any number box may be left blank, the headline uses the first number that has actually been entered, and says so plainly when none has */
  const nf=a.fields.filter(f=>['integer','decimal','duration'].includes(f.type)&&!f.hidden),f=nf.find(f=>ss.some(s=>G(s.values[f.key])&&+s.values[f.key]))||null;
  if(!f&&nf.length&&ss.length){const k=ss.filter(s=>parse(s.date)>=weekStart(NOW)).length;return{label:'This week',value:`${k} session${k===1?'':'s'}`,sub:'Add a number when you log to see a trend here',series:[]}}
@@ -854,15 +857,25 @@ function metric(a){
   return{label:`${f.label} this week`,value:f.unit==='min'?durTxt(wk):(+r2(wk)).toLocaleString('en-US')+(f.unit?' '+f.unit:''),sub:'Line shows each session',series:xs}}
  return{label:'Sessions logged',value:String(ss.length),sub:ss.length?'Keep going':'Your first log will show up here',series:[]};
 }
+/* F-160: a number far outside the normal range gets one plain question before it saves. Never blocks: a second tap on Save keeps it. */
+function oddVals(a,v){const n=k=>G(v[k])?+v[k]:null,f=a.fields.find(x=>x.key==='distance'),km=f&&f.unit==='km',u=km?'km':'mi',d=n('distance'),m=n('minutes'),t=a.templateId,o=[];
+ if(n('steps')>60000)o.push(`${n('steps').toLocaleString()} steps`);
+ if(t==='walking'&&d>(km?65:40))o.push(`a ${d} ${u} walk`);
+ if(t==='running'&&d>0&&m>0&&m/d<(km?1.85:3))o.push(`${d} ${u} in ${durTxt(m)}`);else if(t==='running'&&d>(km?160:100))o.push(`a ${d} ${u} run`);
+ if(t==='cycling'&&d>0&&m>0&&d/(m/60)>(km?90:55))o.push(`${d} ${u} in ${durTxt(m)}`);else if(t==='cycling'&&d>(km?500:300))o.push(`a ${d} ${u} ride`);
+ if(n('pages')>600)o.push(`${n('pages').toLocaleString()} pages`);
+ (v.pieces||[]).forEach(e=>{if(+e.tempo>300)o.push(`${e.tempo} bpm`);if(+e.minutes>300)o.push(`${e.minutes} minutes on one piece`)});
+ if(!v.pieces&&m>720)o.push(durTxt(m));
+ return o.length?`${o[0][0].toUpperCase()+o[0].slice(1)}${o.length>1?' and '+o.slice(1).join(', '):''}: is that right?`:''}
 function summary(a,s){
  const v=s.values;if(!Object.keys(v).some(k=>!k.startsWith('_')&&v[k]!==true&&v[k]!==''&&v[k]!==undefined))return v.note?'Done · '+v.note:'Done';
  switch(hasWorkout(a)?'strength':hasPieces(a)?'music':a.templateId){
   case'reading':return v.pages?`${v.pages} pages`:'Read';
   case'strength':{const w=wkOf(s);if(!w.length)return'Workout';const n=w.reduce((t,e)=>t+e.sets.length,0);return`${wkNames(w)} · ${n} sets`}
-  case'music':{const L=pcOf(s),m=v.minutes!==undefined?v.minutes:pcMin(L);if(!L.length)return`${m||0} min`;return a.program?`${L.map(e=>`${e.name} ${e.tempo}`).join(', ')} bpm · ${m} min`:`${L.map(e=>e.name).join(', ')} · ${m} min`}
+  case'music':{const L=pcOf(s),m=v.minutes!==undefined?v.minutes:pcMin(L);if(!L.length)return`${m||0} min`;const on=v.kit?` · ${v.kit}`:'';return a.program?`${L.map(e=>`${e.name} ${e.tempo}`).join(', ')} bpm · ${m} min${on}`:`${L.map(e=>e.name+(+e.tempo>0?` ${e.tempo} bpm`:'')).join(', ')} · ${m} min${on}`}
   case'espresso':return[G(v.dose)&&G(v.yield)?`${v.dose} g → ${v.yield} g`:G(v.dose)?`${v.dose} g`:G(v.yield)?`${v.yield} g out`:'',G(v.time)?`${v.time} s`:'',v.flavor?v.flavor.toLowerCase():v.taste?`taste ${v.taste}/5`:''].filter(Boolean).join(', ')||'Shot logged';
   case'pills':return v.dose?`${v.dose}: ${medsAt(a,v.dose).map(m=>m.name).join(', ')||'dose'}`:'Dose';
-  case'puppy':{const fa=a.fields.find(f=>f.key==='amount'),u=unitOf(s,fa);const b=[G(v.amount)?`${v.amount} ${uWord(v.amount,u)}`:'',v.ate?`ate ${String(v.ate).toLowerCase()}`:''].filter(Boolean);return`${v.meal||'Meal'}${b.length?': '+b.join(', '):''}`}
+  case'puppy':{const fa=a.fields.find(f=>f.key==='amount'),u=unitOf(s,fa);const b=[v.food||'',G(v.amount)?`${v.amount} ${uWord(v.amount,u)}`:'',v.ate?`ate ${String(v.ate).toLowerCase()}`:'',G(v.treats)&&+v.treats>0?`${v.treats} treat${+v.treats===1?'':'s'}`:'',G(v.weight)?`${v.weight} lb`:''].filter(Boolean);return`${v.meal||'Meal'}${b.length?': '+b.join(', '):''}`}
  }
  return a.fields.filter(f=>!f.hidden&&f.type!=='note').map(f=>{const x=v[f.key];if(x===undefined||x===''||x===null)return'';if(f.multi&&Array.isArray(x))return x.join(', ');if(f.key==='minutes'&&a.templateId==='running'&&paceOf(v))return`${durTxt(x)}, ${paceOf(v)} pace`;if(f.type==='boolean')return x?'Done':'Skipped';if(f.type==='workout')return x.length?`${wkNames(x)}`:'';if(f.type==='pieces')return x.length?x.map(e=>`${e.name} ${e.tempo}`).join(', ')+' bpm':'';if(f.type==='sets')return x.length?`${x.length} sets, top ${Math.max(...x.map(y=>+y.weight||0))} ${f.unit||'lb'}`:'';if(f.type==='rating')return`${f.label} ${x}/${f.max??5}`;const u=unitOf(s,f);if(u==='min'&&typeof x==='number')return durTxt(x);return(typeof x==='number'?x.toLocaleString('en-US'):x)+(u?' '+u:'')}).filter(Boolean).slice(0,3).join(', ')||'Done';
 }
@@ -1008,7 +1021,7 @@ function subline(a){
  if(a.templateId==='puppy'&&lastFed(a)){const c=todayCount(a),L=lastFed(a),m=L.ago?Math.max(0,Math.round((Date.now()-L.x.at)/6e4)):0,ago=!L.ago?L.when:m<1?'just now':m<60?`${m} min ago`:`${Math.floor(m/60)} h ago`;return`${c>=a.perDay?`All ${a.perDay} today`:`${c} of ${a.perDay} today`} · fed ${ago}`}
  if(a.perDay>1){const c=todayCount(a),s=streak(a);return c>=a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} today · ${s.n} ${s.unit}`:`${c} of ${a.perDay} ${a.perDayWord||'times'} today`}
  let nx=nextStep(a);if(nx&&hasPieces(a)&&a.program){const pl=musicPlan(a);if(pl.length)nx=`next ${pl[0].tempo} bpm`}
- if(a.schedule.type==='weekly'){const w=weekDone(a);return w>=a.schedule.times?`<i class="okc" aria-hidden="true">✓</i> Week complete · ${wkFrac(a)}`:`${w} of ${a.schedule.times} this week${nx&&!doneToday(a)?' · '+nx:''}`}
+ if(a.schedule.type==='weekly'){const w=weekDone(a);return w>=a.schedule.times?`<i class="okc" aria-hidden="true">✓</i> Week complete · ${wkFrac(a)}`:nx&&!doneToday(a)&&String(nx).length>10?`${w} of ${a.schedule.times} · ${nx}`:`${w} of ${a.schedule.times} this week${nx&&!doneToday(a)?' · '+nx:''}`}  /* F-173: a long next step drops "this week" so the row stays on one line */
  if(nx&&!doneToday(a))return nx;
  const s=streak(a);return doneToday(a)?`Done today · ${s.n} ${s.unit}`:(s.n?`${s.n}-day streak going`:sessOf(a.id).length?'Start fresh today':'Ready for your first log');
 }
@@ -1371,7 +1384,8 @@ function modalHTML(){
 }
 function openLog(a){
  if(ui.sheet&&ui.sheet.mode==='log'){const cur=act(ui.sheet.id);ui.min=false;if(ui.sheet.id!==a.id)toast(`Finish or discard your ${cur.name} session first.`);render();return}
- const ss=sessOf(a.id),last=ss[ss.length-1],v={};
+ /* F-150: prefill from the last entry that has something in it, not from an empty one-tap day */
+ const ss=sessOf(a.id),last=[...ss].reverse().find(x=>Object.keys(x.values).some(k=>k[0]!=='_'&&k!=='note'&&x.values[k]!==true&&x.values[k]!==''&&x.values[k]!=null))||ss[ss.length-1],v={};
  const pre=new Set();
  a.fields.forEach(f=>{const lv=last&&last.values[f.key]!==undefined?(f.unit&&['integer','decimal'].includes(f.type)?valIn(last,f):last.values[f.key]):undefined;
   if(f.prefill&&lv!==undefined&&lv!==null){v[f.key]=clone(lv);pre.add(f.key)}else v[f.key]=f.type==='text'||f.type==='note'?'':f.type==='sets'?[{reps:5,weight:45}]:f.type==='workout'||f.type==='pieces'?[]:null});
@@ -1398,7 +1412,7 @@ function control(f,v,color){
  if(f.key==='minutes'&&ui.sheet&&act(ui.sheet.id).templateId==='running'&&ui.sheet.v){const u=(act(ui.sheet.id).fields.find(x=>x.key==='distance')||{}).unit||'mi',p=paceOf(ui.sheet.v);return`<div class="stepper"><button data-act="step" data-f="minutes" data-d="-1" aria-label="Less time">−</button><input inputmode="decimal" data-in="minutes" value="${esc(val??'')}" placeholder=" " aria-label="Duration"><button data-act="step" data-f="minutes" data-d="1" aria-label="More time">+</button><span>min</span></div><p class="ratio" id="pace">${p?`Pace ${p} per ${u}`:'Pace shows once distance and time are in.'}</p>`}
  if(f.key==='yield'&&ui.sheet&&act(ui.sheet.id).templateId==='espresso'){const d0=+ui.sheet.v.dose,y0=+ui.sheet.v.yield;return`<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease yield">−</button><input inputmode="decimal" data-in="${f.key}" value="${esc(val??'')}" placeholder=" " aria-label="Yield"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase yield">+</button><span>g</span></div><p class="ratio" id="ratio">${ratioTxt(ui.sheet.v)}</p>`}
  if(f.stopwatch&&ui.sheet&&ui.sheet.mode==='log'&&!ui.sheet.edit&&swOn(ui.sheet,f.key))return`<div class="shot swrun"><div class="shotv"><b id="swt" aria-live="off">${fmtT(swMs(ui.sheet))}</b></div><button class="shotb run" data-act="swstop" data-k="${f.key}">Stop</button></div><p class="swnote">Keeps counting with your phone locked or the app closed.</p><button class="linkb swlock" data-act="lockprev">Preview the Lock Screen</button>`;
- if(['integer','decimal','duration'].includes(f.type))return`${f.stopwatch&&ui.sheet&&ui.sheet.mode==='log'&&!ui.sheet.edit?`<button class="mstart swstart" data-act="swgo" data-k="${f.key}"><span class="mplay">▶</span> ${G(val)&&+val>0?`Resume stopwatch from ${esc(String(val))} ${esc(shU(f)||'min')}`:'Start stopwatch'}</button>`:''}<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease ${esc(f.label)}">−</button><input inputmode="${f.type==='integer'?'numeric':'decimal'}" data-in="${f.key}" value="${esc(val??'')}" placeholder=" " aria-label="${esc(f.label)}${f.key==='distance'?', optional':''}"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase ${esc(f.label)}">+</button>${ui.sheet&&(f.key==='amount'&&LOG_UNITS.includes(f.unit)||timePick(act(ui.sheet.id),f))?`<button class="ubtn" data-act="upick" data-f="${f.key}" aria-expanded="${ui.sheet.upick===f.key}" aria-label="Unit: ${esc(shU(f))}. Change unit">${esc(shU(f))} <i>⌄</i></button>`:`<span>${esc(ui.sheet&&ui.sheet.edit?unitOf(data.sessions.find(x=>x.id===ui.sheet.edit),f):f.unit||'')}</span>`}</div>${ui.sheet&&ui.sheet.upick===f.key&&(f.key==='amount'||timePick(act(ui.sheet.id),f))?`<div class="uchips ulog" role="group" aria-label="Measured in">${(f.key==='amount'?LOG_UNITS:TIME_UNITS).map(u=>`<button class="${shU(f)===u?'on':''}" aria-pressed="${shU(f)===u}" style="${shU(f)===u?'background:var(--tintbg);color:#fff':''}" data-act="uset" data-f="${f.key}" data-v="${u}">${f.key==='amount'?u:TIME_WORD[u].toLowerCase()}</button>`).join('')}</div><p class="fhint">${ui.sheet.edit?'Changes this entry only.':f.key!=='amount'?'Used for this entry and offered again next time.':act(ui.sheet.id).fields.some(x=>x.key==='food')?'Each food remembers its own unit and amount. Pick the food next time and they fill in.':'Saved with this entry.'}</p>`:''}${f.key==='distance'?'<p class="fhint">Not sure? Leave it blank.</p>':''}`;
+ if(['integer','decimal','duration'].includes(f.type))return`${f.stopwatch&&ui.sheet&&ui.sheet.mode==='log'&&!ui.sheet.edit?`<button class="mstart swstart" data-act="swgo" data-k="${f.key}"><span class="mplay">▶</span> ${G(val)&&+val>0?`Resume stopwatch from ${esc(String(val))} ${esc(shU(f)||'min')}`:'Start stopwatch'}</button>`:''}<div class="stepper"><button data-act="step" data-f="${f.key}" data-d="-1" aria-label="Decrease ${esc(f.label)}">−</button><input inputmode="${f.type==='integer'?'numeric':'decimal'}" data-in="${f.key}" value="${esc(val??'')}" placeholder=" " aria-label="${esc(f.label)}${f.key==='distance'?', optional':''}"><button data-act="step" data-f="${f.key}" data-d="1" aria-label="Increase ${esc(f.label)}">+</button>${ui.sheet&&!ui.sheet.edit&&f.key==='distance'&&['mi','km'].includes(f.unit)?`<button class="ubtn" data-act="dunit" data-f="${f.key}" aria-label="Distance in ${f.unit==='km'?'kilometres':'miles'}. Switch to ${f.unit==='km'?'miles':'kilometres'}">${esc(f.unit)} <i>⇄</i></button>`:ui.sheet&&(f.key==='amount'&&LOG_UNITS.includes(f.unit)||timePick(act(ui.sheet.id),f))?`<button class="ubtn" data-act="upick" data-f="${f.key}" aria-expanded="${ui.sheet.upick===f.key}" aria-label="Unit: ${esc(shU(f))}. Change unit">${esc(shU(f))} <i>⌄</i></button>`:`<span>${esc(ui.sheet&&ui.sheet.edit?unitOf(data.sessions.find(x=>x.id===ui.sheet.edit),f):f.unit||'')}</span>`}</div>${ui.sheet&&ui.sheet.upick===f.key&&(f.key==='amount'||timePick(act(ui.sheet.id),f))?`<div class="uchips ulog" role="group" aria-label="Measured in">${(f.key==='amount'?LOG_UNITS:TIME_UNITS).map(u=>`<button class="${shU(f)===u?'on':''}" aria-pressed="${shU(f)===u}" style="${shU(f)===u?'background:var(--tintbg);color:#fff':''}" data-act="uset" data-f="${f.key}" data-v="${u}">${f.key==='amount'?u:TIME_WORD[u].toLowerCase()}</button>`).join('')}</div><p class="fhint">${ui.sheet.edit?'Changes this entry only.':f.key!=='amount'?'Used for this entry and offered again next time.':act(ui.sheet.id).fields.some(x=>x.key==='food')?'Each food remembers its own unit and amount. Pick the food next time and they fill in.':'Saved with this entry.'}</p>`:''}${f.key==='distance'?'<p class="fhint">Not sure? Leave it blank.</p>':''}`;
  if(f.type==='rating'){let h='';for(let i=f.min??1;i<=(f.max??5);i++)h+=`<button class="${val===i?'on':''}" style="${val===i?'background:'+color:''};min-width:44px" data-act="set" data-f="${f.key}" data-v="${i}">${i}</button>`;return`<div class="seg">${h}</div>`}
  if(f.type==='choice'&&f.multi){const S=Array.isArray(val)?val:val?[val]:[];return`<div class="seg">${f.options.map(o=>`<button class="${S.includes(o)?'on':''}" style="${S.includes(o)?'background:'+color:''}" data-act="setm" data-f="${f.key}" data-v="${esc(o)}" aria-pressed="${S.includes(o)}">${esc(o)}</button>`).join('')}</div>`}
  if(f.type==='choice')return`<div class="seg">${f.options.map(o=>`<button class="${val===o?'on':''}" style="${val===o?'background:'+color:''}" data-act="set" data-f="${f.key}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
@@ -1431,6 +1445,7 @@ function piecesHTML(f,L){const sh=ui.sheet,a=act(sh.id),rec=recentPieces(a,8).fi
   if(i!==open&&e.name&&!(T.metro&&T.metro.e===i))return`<button class="pcmini" data-act="pexp" data-e="${i}"><b>${esc(e.name)}</b><span>${P?e.tempo+' bpm · '+e.clean+' of '+cleanN(a)+' clean · ':''}${e.hands?e.hands.toLowerCase()+' · ':''}${e.minutes||0} min</span><em>›</em></button>`;
   return`<div class="wkex"><div class="wkh"><input class="tin pcname" data-pn="${i}" value="${esc(e.name)}" placeholder="Piece, song or exercise" aria-label="Piece ${i+1} name"><button class="trash" data-act="delpc" data-e="${i}" aria-label="Remove ${esc(e.name||'this piece')}">${TRASH}</button></div>
   ${P?metroHTML(a,e,i):''}
+  ${!P?`<div class="pcrow"><span>Tempo<small>optional</small></span><div class="mini"><input inputmode="numeric" data-pin="${i}" data-c="tempo" value="${+e.tempo>0?e.tempo:''}" placeholder=" " aria-label="${esc(e.name)} tempo in bpm" style="min-width:72px"></div><em>bpm</em></div>`:''}
   ${P&&!(T.metro&&T.metro.e===i)?`<div class="pcrow"><span>Tempo${st&&e.name&&!st.fresh?`<small>Ladder step ${st.i+1} of ${progSteps(a).length}</small>`:''}</span><div class="mini"><button data-act="pstep" data-e="${i}" data-c="tempo" data-d="-1" aria-label="Slower">−</button><input inputmode="numeric" data-pin="${i}" data-c="tempo" value="${e.tempo}" aria-label="${esc(e.name)} tempo in bpm"><button data-act="pstep" data-e="${i}" data-c="tempo" data-d="1" aria-label="Faster">+</button></div><em>bpm</em></div>
   <div class="pcrow"><span>Clean plays<small>${e.clean>=cleanN(a)?'Moves up a step next time':cleanN(a)+' clean moves you up a step'}</small></span><div class="mini"><button data-act="pstep" data-e="${i}" data-c="clean" data-d="-1" aria-label="Fewer">−</button><input inputmode="numeric" data-pin="${i}" data-c="clean" value="${e.clean}" aria-label="${esc(e.name)} clean repetitions"><button data-act="pstep" data-e="${i}" data-c="clean" data-d="1" aria-label="More">+</button></div><em>of ${cleanN(a)}</em></div>`:''}
   ${HO?`<div class="pcrow"><span>Hands</span><div class="seg pchands">${HO.map(h=>`<button class="${e.hands===h?'on':''}" style="${e.hands===h?'background:'+a.color:''}" data-act="phands" data-e="${i}" data-v="${h}">${h}</button>`).join('')}</div></div>`:''}
@@ -1477,7 +1492,7 @@ function createHTML(){
 
 /* ---------- Units: conversions within the same kind (volume or weight), and a sensible +/- step for each ---------- */
 const TIME_UNITS=['min','h','s'],TIME_WORD={min:'Minutes',h:'Hours',s:'Seconds'};
-const UNITS={s:['time',1,5],min:['time',60,5],h:['time',3600,.25],cups:['vol',236.588,.25],tbsp:['vol',14.787,.5],tsp:['vol',4.929,.5],'fl oz':['vol',29.574,.5],ml:['vol',1,10],g:['wt',1,5],oz:['wt',28.3495,.5],lb:['wt',453.592,.1],kg:['wt',1000,.05]};
+const UNITS={s:['time',1,5],min:['time',60,5],h:['time',3600,.25],cups:['vol',236.588,.25],tbsp:['vol',14.787,.5],tsp:['vol',4.929,.5],'fl oz':['vol',29.574,.5],ml:['vol',1,10],g:['wt',1,5],oz:['wt',28.3495,.5],lb:['wt',453.592,.1],kg:['wt',1000,.05],mi:['dist',1609.344,.1],km:['dist',1000,.1]};
 const LOG_UNITS=['cups','tbsp','g','oz','ml','cans','pouches','scoops'],COUNT_STEP={cans:.5,pouches:.5,scoops:.5};
 const uStep=u=>UNITS[u]?UNITS[u][2]:COUNT_STEP[u]||1,uOne={cups:'cup',cans:'can',pouches:'pouch',scoops:'scoop'},uWord=(n,u)=>+n===1&&uOne[u]?uOne[u]:u;
 /* F-78: the unit belongs to what you are logging (each food remembers its own), not to the whole activity. The sheet keeps it in v._u, the same place sessions do. */
@@ -1545,7 +1560,7 @@ function prevCtl(f){switch(f.ft){case'yesno':return'<div class="pvr"><span class
  case'sets':return`<div class="pvr"><small>1</small><span class="pvbox" style="flex:1"></span><span class="pvbox" style="flex:1"></span></div><small>+ Add set</small>`;
  default:return'<div class="pvbox" style="height:40px"></div>'}}
 function builderStyle(b){const x={templateId:b.tpl,fields:b.fields.filter(f=>!f.hidden).map(f=>({type:FT[f.ft]?FT[f.ft].t:f.ft,label:f.label,hidden:false})),program:b.fields.some(f=>f.ft==='pieces'&&!f.hidden)?1:null,progress:b.fields.some(f=>f.ft==='workout'&&!f.hidden)?1:null};
- const ms=modesFor(x);if(!ms.includes(b.mode))ms.push(b.mode);
+ const ms=modesFor(x);if(ui.builder&&ui.builder.id&&!ms.includes('track'))ms.splice(1,0,'track');if(!ms.includes(b.mode))ms.push(b.mode);
  return`<div class="field"><div class="fl"><span>How do you want to track it?</span></div><div class="stylelist">${ms.map(m=>{const[t,d]=styleText(x,m);return`<button class="stopt${b.mode===m?' on':''}" data-act="bmode" data-v="${m}" aria-pressed="${b.mode===m}"><i>${b.mode===m?'●':''}</i><span><b>${t}</b><small>${esc(d)}</small></span></button>`}).join('')}</div></div>`}
 function coachHTML(b){if(b.mode!=='guided')return'';const vis=visF(b),pc=vis.some(f=>f.ft==='pieces'),wk=vis.some(f=>f.ft==='workout'),L=b.coach.ladder;if(!pc&&!wk)return'';
  const chip=(on,act,v,l)=>`<button class="${on?'on':''}" style="${on?'background:var(--tintbg)':''}" data-act="${act}" data-v="${v}">${l}</button>`;
@@ -1604,7 +1619,7 @@ function builderSave(){
  const sched=b.goal==='d'?{type:'daily'}:{type:'weekly',times:+b.goal};
  if(b.id){b.fields.forEach((bf,i)=>{const f=fields[i];if(!bf.src||!bf.src.unit||f.unit===bf.src.unit)return;const from=bf.src.unit;
    sessOf(b.id).forEach(x=>{if(x.values[f.key]===undefined||x.values[f.key]===''||(x.values._u&&x.values._u[f.key]))return;
-    if(bf.unitMode==='convert'&&canConvert(from,f.unit))x.values[f.key]=convert(+x.values[f.key],from,f.unit);else{x.values._u=x.values._u||{};x.values._u[f.key]=from}});
+    if(bf.unitMode==='convert'&&canConvert(from,f.unit))x.values[f.key]=convert(+x.values[f.key],from,f.unit);else if(UNITS[from]||UNITS[f.unit]){x.values._u=x.values._u||{};x.values._u[f.key]=from}});  /* F-170: a new name for a free-text unit (laps to lengths) is a rename, so old entries follow it */
    if(UNITS[f.unit])f.step=UNITS[f.unit][2];});
   const a=act(b.id);applyCoach(a,b,fields);setMode(a,b.mode||'track');Object.assign(a,{name,fields,schedule:sched,perDay:b.perDay>1?b.perDay:undefined,chartKey:b.chart||undefined,glyph:name[0].toUpperCase()});if(a.templateId==='custom')a.tier=quick?'Quick':'Structured';save();toast('Activity updated.');return true}
  const T=b.tpl&&TEMPLATES[b.tpl],used=new Set(data.activities.map(a=>a.color));
@@ -1750,7 +1765,7 @@ function goalStat(a,f,t){const st=startOf(a),from=f>st?f:st,last=t<TODAY?t:TODAY
 /* ================= Report v2 (F-31, ChatGPT review Dec 3): when did I show up, and what changed because I did ================= */
 const showDays=(f,t)=>new Set(data.sessions.filter(x=>x.date>=f&&x.date<=t).map(x=>x.date));
 const firstUse=()=>{const L=data.activities.map(a=>startOf(a)).concat(data.sessions.map(x=>x.date)).sort();return L[0]||TODAY};
-function monthCard(){const y=NOW.getFullYear(),m=NOW.getMonth(),early=NOW.getDate()<=5,f=key(new Date(y,early?m-1:m,1)),t=early?key(new Date(y,m,0)):TODAY,lbl=parse(f).toLocaleDateString('en-US',{month:'long'}),D=showDays(f,t);
+function monthCard(){const y=NOW.getFullYear(),m=NOW.getMonth(),early=NOW.getDate()<=5&&!data.sessions.some(x=>x.date.slice(0,7)===TODAY.slice(0,7)),  /* F-166: last month stays up for the first days of a month only until the first log of the new month */f=key(new Date(y,early?m-1:m,1)),t=early?key(new Date(y,m,0)):TODAY,lbl=parse(f).toLocaleDateString('en-US',{month:'long'}),D=showDays(f,t);
  if(!data.sessions.length)return'';const n=Math.round((parse(t)-parse(f))/864e5)+1;
  const dots=Array.from({length:n},(_,i)=>{const k=key(addDays(parse(f),i));return`<i class="${D.has(k)?'on':''}"></i>`}).join('');
  return`<button class="moncard" data-act="openrecap" data-v="${early?'last':'month'}"><span class="mct"><small>Your ${esc(lbl)}${early?'':' so far'}</small><b>You showed up on ${D.size} ${D.size===1?'day':'days'}</b></span><span class="mcd">${dots}</span><em>›</em></button>`}
@@ -1837,7 +1852,7 @@ function logSession(id,values,when){values=cleanVals(values);
  const after=streak(a);
  if(!QUIETQ&&!P().rated&&a.remAsked&&after.n>before&&MILES[a.schedule.type==='daily'?'daily':'weekly'].includes(after.n))setTimeout(()=>{if(!ui.rem&&!ui.sheet){ui.enjoy='ask';render()}},900);
  const pc=a.perDay>1&&s.date===TODAY?todayCount(a):0;
- toast(when&&s.date!==TODAY?`Logged for ${fmtDay(s.date)}.`:pc&&pc<a.perDay?`${pc} of ${a.perDay} ${a.perDayWord||'times'} logged today.`:pc===a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} logged today. ${after.n} ${after.unit} in a row.`:before===0&&sessOf(id).length>1?'Welcome back. Every session counts.':(a.schedule.type==='weekly'&&!after.n?`Logged. ${wkFrac(a)} this week.`:`Logged. ${after.n} ${after.unit}${a.schedule.type==='weekly'?' on target':' in a row'}.`),s.id);
+ toast(when&&s.date!==TODAY?`Logged for ${fmtDay(s.date)}.`:pc&&pc<a.perDay?`${pc} of ${a.perDay} ${a.perDayWord||'times'} logged today.`:pc===a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} logged today. ${after.n} ${after.unit} in a row.`:before===0&&(pv=>pv.length>0&&s.at-Math.max(...pv)>6048e5)(sessOf(id).filter(x=>x!==s&&x.at<s.at).map(x=>x.at))?'Welcome back. Every session counts.':(a.schedule.type==='weekly'&&!after.n?`Logged. ${wkFrac(a)} this week.`:`Logged. ${after.n} ${after.unit}${a.schedule.type==='weekly'?' on target':' in a row'}.`),s.id);
  const tn=targetNote(a,values);if(tn&&ui.toast)ui.toast.msg+=' '+tn;
  if(a.templateId==='pills'&&values.dose){const low=[];medsAt(a,values.dose).forEach(m=>{if(m.left!=null&&m.left!==''){m.left=Math.max(0,+m.left-(m.count||1));if(m.left<=7)low.push(`${m.name} (${m.left} left)`)}});save();if(ui.toast){ui.toast.msg=`${values.dose} dose logged${pc?`, ${pc} of ${a.perDay} today`:''}.`+(low.length?` Running low: ${low.join(', ')}.`:'')}}
 }
@@ -1945,7 +1960,7 @@ document.addEventListener('click',e=>{
   case'fedjump':setTimeout(()=>{const e=document.querySelector('.fedcard');if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},60);break;
   case'tipx':if(d.k==='tipToday'||d.k==='tipActs'){P()[d.k]=1;save()}break;
   case'actmenugo':{const id=ui.actmenu;ui.actmenu=null;if(d.v==='open'){ui.calm=0;ui.tab='today';ui.detail=id;ui.inspect=id;break}if(d.v==='remedit'){openRem(act(id));break}if(d.v==='logmore'){openFull(act(id));break}if(d.v==='build'){setTimeout(()=>{const b=document.createElement('button');b.dataset.act='build';b.dataset.id=id;b.style.display='none';document.getElementById('layer').appendChild(b);b.click()},0);break}break}
-  case'askdelact':{const a=act(d.id||ui.actmenu);ui.actmenu=null;if(!a)break;const n=sessOf(a.id).length;closeSwipes();ui.confirm={kind:'act',id:a.id,title:`Delete ${a.name}?`,msg:`This removes the activity and ${n===1?'its 1 logged session':`all ${n} logged sessions`}. This can't be undone.`};break}
+  case'askdelact':{const a=act(d.id||ui.actmenu);ui.actmenu=null;if(!a)break;const n=sessOf(a.id).length;closeSwipes();ui.confirm={kind:'act',id:a.id,title:`Delete ${a.name}?`,msg:`This removes the activity${n?` and ${n===1?'its 1 logged session':`all ${n} logged sessions`}`:''}. This can't be undone.`};break}
   case'hkedit':{const id=ui.hkmenu;ui.hkmenu=null;openEdit(id);break}
   case'hkexcl':{const x=data.sessions.find(s=>s.id===(d.sid||ui.hkmenu));ui.hkmenu=null;if(!x)break;if(ui.sheet&&ui.sheet.edit===x.id)ui.sheet=null;data.sessions=data.sessions.filter(s=>s!==x);(data.hkx=data.hkx||[]).push(x);save();const W=LIVE[act(x.activityId).templateId].word;toast(`${W[0].toUpperCase()+W.slice(1)} excluded. It won't count, and it won't be imported again.`);break}
   case'hkinc':{const i=(data.hkx||[]).findIndex(s=>s.id===d.sid);if(i<0)break;const x=data.hkx.splice(i,1)[0];data.sessions.push(x);if(!data.hkx.some(y=>y.activityId===x.activityId))ui.hkshow=false;save();toast('Included again.');break}
@@ -1959,9 +1974,11 @@ document.addEventListener('click',e=>{
   case'more':sh.more=true;break;
   case'set':{const f=act(sh.id).fields.find(x=>x.key===d.f);let v=d.v;if(f.type==='boolean')v=v==='true';if(f.type==='rating')v=+v;sh.v[d.f]=v;sh.pre.delete(d.f);if(d.f==='meal')applyMeal(sh,v);
    if(act(sh.id).templateId==='strength'&&d.f==='exercise'){const prev=[...sessOf(sh.id)].reverse().find(s=>s.values.exercise===v);if(prev){sh.v.sets=clone(prev.values.sets);sh.prompt=`Prefilled from your last ${v}.`}}break}
-  case'ddpick':{sh.v[d.f]=d.v;sh.pre.delete(d.f);if(d.f==='food')applyFood(sh,d.v);break}
+  case'ddpick':{sh.v[d.f]=d.v;sh.pre.delete(d.f);if(d.f==='food')applyFood(sh,d.v);if(d.f==='beans'){const lb=[...sessOf(sh.id)].reverse().find(x=>x.values.beans===d.v);if(lb)['dose','grind'].forEach(k=>{if(lb.values[k]!=null){sh.v[k]=lb.values[k];sh.pre.add(k)}})}break}
   case'ddedit':sh.ddedit=sh.ddedit===d.f?null:d.f;break;
   case'ddhide':{const A=act(sh.id);A.hid=A.hid||{};(A.hid[d.f]=A.hid[d.f]||[]).push(String(d.v).toLowerCase());if(!recentText(sh.id,d.f).length)sh.ddedit=null;save();break}
+  case'dunit':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f),from=f.unit,to=from==='km'?'mi':'km';  /* F-164: miles or kilometres for this activity; history is converted so totals and pace stay right */
+   sessOf(A.id).forEach(x=>{if(G(x.values[f.key]))x.values[f.key]=convert(+x.values[f.key],from,to)});if(G(sh.v[f.key]))sh.v[f.key]=convert(+sh.v[f.key],from,to);f.unit=to;['max','soft'].forEach(k=>{if(f[k]!=null)f[k]=Math.round(convert(f[k],from,to))});save();saveDraft();toast(`Distance now in ${to==='km'?'kilometres':'miles'}. Earlier ${A.name.toLowerCase()} entries were converted.`);break}
   case'upick':sh.upick=sh.upick===d.f?null:d.f;break;
   case'uset':{const A=act(sh.id),f=A.fields.find(x=>x.key===d.f),from=shU(f);sh.upick=null;if(from===d.v)break;const had=sh.v[f.key]!=null&&sh.v[f.key]!=='';setShU(sh,f,d.v);
    /* Changing the unit keeps the number as typed. Someone who entered 5 and then picks tablespoons means 5 tablespoons, not 5 cups converted. */
@@ -1993,12 +2010,12 @@ document.addEventListener('click',e=>{
   case'swstop':swStop(sh);ui.lockprev=false;break;
   case'shotgo':actx();T.shot={key:d.k,start:Date.now()};sh.shotDone=null;sh.used=true;break;
   case'shotstop':{const v=Math.round(shotSec());T.shot=null;sh.v[d.k]=v;sh.pre.delete(d.k);sh.shotDone=d.k;break}
-  case'addpc':{const a=act(sh.id);sh.v.pieces.push({name:'',tempo:a.program?progSteps(a)[0]:60,clean:0,minutes:10});sh.pexp=sh.v.pieces.length-1;sh.scrollTo='end';sh.focusPc=sh.v.pieces.length-1;break}
+  case'addpc':{const a=act(sh.id);sh.v.pieces.push({name:'',tempo:a.program?progSteps(a)[0]:0,clean:0,minutes:10});sh.pexp=sh.v.pieces.length-1;sh.scrollTo='end';sh.focusPc=sh.v.pieces.length-1;break}
   case'quickpc':{const a=act(sh.id),st=pieceStep(a,d.v);sh.v.pieces.push({name:d.v,tempo:st.tempo,clean:0,minutes:lastPieceMin(a,d.v)});sh.pexp=sh.v.pieces.length-1;toast(`${d.v} added at ${st.tempo} bpm, ladder step ${st.i+1}.`);break}
   case'delpc':{const e=+d.e,[x]=sh.v.pieces.splice(e,1);toast(`${x.name||'Piece'} removed from this session.`,'set');ui.toast.undoPc={e,x};break}
   case'pstep':{const a=act(sh.id),x=sh.v.pieces[+d.e];if(d.c==='tempo')x.tempo=Math.max(20,a.program?tempoMove(a,+x.tempo||0,+d.d):(+x.tempo||0)+4*(+d.d));else if(d.c==='minutes')x.minutes=Math.max(0,(+x.minutes||0)+5*(+d.d));else x.clean=Math.max(0,(+x.clean||0)+(+d.d));sh.v.minutes=pcMin(sh.v.pieces);sh.pre.delete('pieces');sh.pre.delete('minutes');break}
   case'quickex':{const n=d.v;addMine(n);const e=nextEx(sh.id,n);sh.v.workout.push({name:n,sets:e.sets});toast(e.fresh?`${n} added. First time, so enter what you did.`:`${n} added, prefilled from last time.`);break}
-  case'save':{swStop(sh);if(sh.when&&new Date(sh.when)>Date.now()){toast("Sessions can't be logged in the future.");break}{const A0=act(sh.id),miss=isQuick(A0)?[]:A0.fields.filter(f=>!f.optional&&!f.hidden&&['choice','boolean'].includes(f.type)&&(sh.v[f.key]==null||sh.v[f.key]===''));if(miss.length){toast(`Add ${miss.map(f=>f.label.toLowerCase()).join(', ')} first.`);break}
+  case'save':{swStop(sh);{const odd=oddVals(act(sh.id),sh.v),sig=JSON.stringify(sh.v);if(odd&&sh.sure!==sig){sh.sure=sig;toast(odd+' Tap Save again to keep it.');break}}if(sh.when&&new Date(sh.when)>Date.now()){toast("Sessions can't be logged in the future.");break}{const A0=act(sh.id);A0.fields.forEach(f=>{if(f.type==='boolean'&&!f.hidden&&sh.v[f.key]==null&&A0.fields.some(g=>['number','integer','decimal','duration'].includes(g.type)&&G(sh.v[g.key])&&+sh.v[g.key]>0))sh.v[f.key]=true});const miss=isQuick(A0)?[]:A0.fields.filter(f=>!f.optional&&!f.hidden&&['choice','boolean'].includes(f.type)&&(sh.v[f.key]==null||sh.v[f.key]===''));if(miss.length){toast(`Add ${miss.map(f=>f.label.toLowerCase()).join(', ')} first.`);break}
    /* F-120: every empty number box says "optional", so none of them blocks a save. A log still needs one real value. */
    if(!isQuick(A0)&&!hasPieces(A0)&&!hasWorkout(A0)&&!sh.edit&&!A0.fields.some(f=>{if(f.hidden)return false;const x=sh.v[f.key];return Array.isArray(x)?x.length>0:['integer','decimal','duration'].includes(f.type)?G(x)&&+x!==0:f.type==='boolean'?x===true:G(x)&&String(x).trim()!==''})){toast('Fill in at least one thing first.');break}
    /* F-100: a practice needs at least one named piece or some time */
@@ -2074,7 +2091,7 @@ document.addEventListener('click',e=>{
    else if(S.ctx==='ob'){ui.ob.sel.push(S.tid);ui.ob.modes[S.tid]=S.sel;if(S.per)(ui.ob.per=ui.ob.per||{})[S.tid]=S.per}
    else if(S.ctx==='builder'){builderStart(S.tid);ui.builder.mode=S.sel;if(S.goal)ui.builder.goal=S.goal}
    break}
-  case'bmode':{const b=ui.builder;b.mode=d.v;if(d.v==='guided'&&b.fields.some(f=>f.ft==='pieces'&&!f.hidden))b.coach.ladder.on=true;break}
+  case'bmode':{const b=ui.builder;b.mode=d.v;if(d.v==='track'&&!b.fields.some(f=>!f.hidden&&f.ft!=='yesno'))b.adv=true;if(d.v==='guided'&&b.fields.some(f=>f.ft==='pieces'&&!f.hidden))b.coach.ladder.on=true;break}
   case'obnext':ui.ob.step=1;ui.ob.fresh=true;break;
   case'obback':ui.ob.step=0;ui.ob.fresh=true;break;
   case'obsee':ui.ob.see=1;break;
@@ -2180,7 +2197,7 @@ document.addEventListener('click',e=>{
   case'bper':ui.builder.perDay=+d.v;break;
   case'bprev':ui.builder.preview=!ui.builder.preview;break;
   case'bsave':if(builderSave()){const id=ui.builder.id;ui.builder=null;if(!id){ui.tab='today';ui.detail=null;askReminder(act(ui.inspect))}}break;
-  case'bdelete':{const a=act(ui.builder.id),n=sessOf(a.id).length;ui.confirm={kind:'act',id:a.id,title:`Delete ${a.name}?`,msg:`This removes the activity and ${n===1?'its 1 logged session':`all ${n} logged sessions`}. This can't be undone.`};break}
+  case'bdelete':{const a=act(ui.builder.id),n=sessOf(a.id).length;ui.confirm={kind:'act',id:a.id,title:`Delete ${a.name}?`,msg:`This removes the activity${n?` and ${n===1?'its 1 logged session':`all ${n} logged sessions`}`:''}. This can't be undone.`};break}
   case'settext':sh.v[d.f]=d.v;sh.pre.delete(d.f);break;
   case'goal':{const a=act(d.id);ui.goal={id:a.id,sel:a.schedule.type==='daily'?'d':String(a.schedule.times),per:a.perDay||1};break}
   case'goalper':{const g=ui.goal;g.per=d.d?Math.max(1,Math.min(99,(+g.per||1)+(+d.d))):Math.max(1,+d.v||1);break}
@@ -2271,7 +2288,7 @@ document.addEventListener('input',e=>{
  if(t.dataset.pk){sh.q=t.value;const tmp=document.createElement('div');tmp.innerHTML=pickerHTML(sh);document.getElementById('pklist').replaceWith(tmp.querySelector('#pklist'));return}
  if(t.dataset.cin){sh[t.dataset.cin]=t.value;return}
  if(t.dataset.dd)fillDD(t);
- if(t.dataset.in){const f=act(sh.id).fields.find(x=>x.key===t.dataset.in);sh.v[f.key]=['text','note'].includes(f.type)?t.value:t.value.trim()===''?null:num(t.value,fEff(f));if(f.stopwatch){const sb=document.querySelector('[data-act=swgo][data-k="'+f.key+'"]'),x=sh.v[f.key];if(sb)sb.innerHTML='<span class="mplay">▶</span> '+(G(x)&&+x>0?'Resume stopwatch from '+esc(String(x))+' '+esc(shU(f)||'min'):'Start stopwatch')}{const mx=fMax(act(sh.id),f);if(mx!=null&&typeof sh.v[f.key]==='number'&&sh.v[f.key]>mx){sh.v[f.key]=mx;t.value=mx;const w=t.closest('.field');if(w&&!w.querySelector('.fmaxn')){const n=document.createElement('p');n.className='fhint fmaxn';n.textContent=`${f.label} goes up to ${mx}.`;w.appendChild(n)}}}sh.pre.delete(f.key);const bh=document.getElementById('beanhint');if(bh)bh.innerHTML=beanHint(act(sh.id),sh);return}
+ if(t.dataset.in){const f=act(sh.id).fields.find(x=>x.key===t.dataset.in);sh.v[f.key]=['text','note'].includes(f.type)?t.value:t.value.trim()===''?null:num(t.value,fEff(f));if(f.stopwatch){const sb=document.querySelector('[data-act=swgo][data-k="'+f.key+'"]'),x=sh.v[f.key];if(sb)sb.innerHTML='<span class="mplay">▶</span> '+(G(x)&&+x>0?'Resume stopwatch from '+esc(String(x))+' '+esc(shU(f)||'min'):'Start stopwatch')}{const mx=fMax(act(sh.id),f);if(mx!=null&&typeof sh.v[f.key]==='number'&&sh.v[f.key]>mx){sh.v[f.key]=mx;t.value=mx;const w=t.closest('.field');if(w&&!w.querySelector('.fmaxn')){const n=document.createElement('p');n.className='fhint fmaxn';n.textContent=`${f.label} goes up to ${mx}.`;w.appendChild(n)}}}sh.pre.delete(f.key);const bh=document.getElementById('beanhint');if(bh)bh.innerHTML=beanHint(act(sh.id),sh);saveDraft();return}
  if(t.dataset.sin!==undefined){const S=t.dataset.e!==undefined?sh.v.workout[+t.dataset.e].sets:sh.v.sets;S[+t.dataset.sin][t.dataset.c]=num(t.value);}
  saveDraft();
 });
@@ -2368,7 +2385,10 @@ const NODEF={"drums": {"minutes": 30}, "reading": {"pages": 20}, "walking": {"st
 data.activities.forEach(a=>{if(a.templateId==='puppy'){const fa=a.fields.find(f=>f.key==='amount');if(fa&&fa.default===1)delete fa.default}const nd=NODEF[a.templateId];if(nd)a.fields.forEach(f=>{if(f.key in nd&&f.default===nd[f.key])delete f.default});if(COLFIX[a.color])a.color=COLFIX[a.color];if(a.templateId==='running'&&a.color==='#9f6a15')a.color='#6b4fa8';if(a.templateId==='puppy'&&a.color==='#a9651a')a.color='#b3541e'}); /* Running and Puppy Meals also moved away from Espresso's brown so the featured seven are easy to tell apart */
 try{applyTS()}catch(e){}
 try{hkSync()}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{if(hkSync())render()}catch(e){}}});
+/* F-168: when the day changes while the app is open, start the new day. Waits while a form, an editor or a live session is open. */
+function dayTurn(){if(key(new Date())===TODAY||document.hidden)return;if(ui.sheet||ui.builder||ui.card||ui.slots||ui.rem||ui.confirm||ui.live||ui.walk||ui.goal)return;location.reload()}
+if(!ALLQ&&!QUIETQ)setInterval(dayTurn,30000);  /* the timer is off under the automated tests, which move the clock on purpose; they call dayTurn or bring the app to the front instead */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){dayTurn();try{if(hkSync())render()}catch(e){}}});
 render();
 }
 
