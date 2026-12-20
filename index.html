@@ -424,7 +424,7 @@ const TEMPLATES={
           {key:'note',label:'Note',type:'note',optional:true}]},
  puppy:{id:'puppy',verb:'Log a meal',name:'Puppy Meals',cat:'Pets',tags:['dog','feeding','food','vet'],tier:'Structured',color:'#b3541e',glyph:'P',schedule:{type:'daily'},perDay:3,perDayWord:'meals',
   purpose:'Log every meal so you and your vet can see how your puppy is eating and growing.',
-  fields:[{key:'meal',label:'Meal',type:'choice',options:['Breakfast','Lunch','Dinner','Snack']},
+  fields:[{key:'meal',label:'Meal',type:'choice',options:['Breakfast','Lunch','Dinner','Extra']},
           {key:'food',label:'Food',type:'text',prefill:true},
           {key:'amount',label:'Amount',type:'decimal',unit:'cups',step:.25,prefill:true},
           {key:'ate',label:'How much was eaten',type:'choice',options:['All','Most','Half','A little','None']},
@@ -644,6 +644,8 @@ if(!data||!data.activities||(data.demoVer||0)<(ALLQ?5:6)||(DEMOQ&&data.seedDay!=
 /* F-148: a +1 counter whose daily target is 1 is an ordinary once-a-day check-off. */
 function unCounter(a){delete a.counterKey;delete a.perDayWord;a.perDay=1;if(/one tap at a time\.$/.test(a.purpose||''))delete a.purpose}
 (function(){let ch=false;data.activities.forEach(a=>{if(a.counterKey&&(a.perDay||1)<=1){unCounter(a);ch=true}});if(ch)try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}})();
+/* D-111: the Snack choice became Extra; entries saved as Snack follow it. */
+(function(){let ch=false;data.sessions.forEach(x=>{if(x.values&&x.values.meal==='Snack'){x.values.meal='Extra';ch=true}});if(ch)try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}})();
 /* D-042: strength activities move from one exercise per log to a workout of several exercises. Lossless. */
 (function migratePieces(){let ch=false;data.activities.forEach(a=>{const ip=a.fields.findIndex(f=>f.key==='piece'),it=a.fields.findIndex(f=>f.key==='tempo');
  if(ip<0||it<0||a.fields.some(f=>f.type==='pieces'))return;a.fields=a.fields.filter(f=>!['piece','tempo','clean'].includes(f.key));a.fields.unshift({key:'pieces',label:'Pieces',type:'pieces',unit:'bpm',prefill:true});
@@ -673,8 +675,8 @@ function hkSync(){if(P().hk!=='on')return 0;let n=0;data.hkx=data.hkx||[];
  if(n)save();return n}
 const sessOf=id=>data.sessions.filter(s=>s.activityId===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0));
 /* Activities logged several times a day (perDay > 1) count a day as done only when all are logged; partial days show lighter */
-/* F-159, F-161: for an activity with named meals, each named meal counts once a day and a Snack never counts. */
-const dayCounts=id=>{const c={},a=act(id);if(a&&hasSlots(a)){const d={};sessOf(id).forEach(s=>{const m=s.values.meal,e=d[s.date]=d[s.date]||{seen:new Set(),n:0};if(m==null||m==='')e.n++;else if(m!=='Snack')e.seen.add(m)});Object.keys(d).forEach(k=>{const n=d[k].seen.size+d[k].n;if(n)c[k]=n});return c}sessOf(id).forEach(s=>c[s.date]=(c[s.date]||0)+1);return c};
+/* F-159, F-161: for an activity with named meals, each named meal counts once a day and an Extra feeding never counts. */
+const dayCounts=id=>{const c={},a=act(id);if(a&&hasSlots(a)){const d={};sessOf(id).forEach(s=>{const m=s.values.meal,e=d[s.date]=d[s.date]||{seen:new Set(),n:0};if(m==null||m==='')e.n++;else if(m!=='Extra')e.seen.add(m)});Object.keys(d).forEach(k=>{const n=d[k].seen.size+d[k].n;if(n)c[k]=n});return c}sessOf(id).forEach(s=>c[s.date]=(c[s.date]||0)+1);return c};
 const daysOf=id=>{const a=act(id);if(a&&a.perDay>1){const c=dayCounts(id);return new Set(Object.keys(c).filter(k=>c[k]>=a.perDay))}return new Set(sessOf(id).map(s=>s.date))};
 const partialOf=id=>{const a=act(id);if(!a||!(a.perDay>1))return new Set;const c=dayCounts(id);return new Set(Object.keys(c).filter(k=>c[k]<a.perDay))};
 const todayCount=a=>dayCounts(a.id)[TODAY]||0;
@@ -787,7 +789,7 @@ function espressoAdvice(a){const l=lastShot(a);if(!l)return'Pull your first shot
  if(G(v.taste)&&v.taste<=3)return`Timing is in range. If it tasted sour, pull a little longer${G(v.dose)?`: ${Math.round(v.dose*2.2)} g out`:''}.`;
  return`Dialed in. ${repTxt(v)}`;
 }
-const mealNow=h=>h<10.5?'Breakfast':h<15?'Lunch':h<21?'Dinner':'Snack';
+const mealNow=h=>h<10.5?'Breakfast':h<15?'Lunch':h<21?'Dinner':'Extra';
 /* F-101 Named times of day. An activity done at set times (meals now, doses later) owns a list of {name, t}.
    The log form, reminders, "last fed" and past entries all read this one list. */
 const SLOT_PRE={1:[['Meal','08:00']],2:[['Morning','08:00'],['Evening','18:00']],3:[['Breakfast','07:30'],['Lunch','12:30'],['Dinner','18:00']],4:[['Breakfast','07:00'],['Lunch','11:30'],['Dinner','16:30'],['Bedtime','20:30']],
@@ -801,16 +803,16 @@ const slotKey=a=>(a.fields.find(f=>f.key==='meal')||{}).key||null;
 const tMin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
 /* Keep the list the right length for "times a day", and keep the Meal buttons in step with it. Safe to call any time. */
 function normSlots(a){if(!hasSlots(a))return;const n=Math.max(1,Math.min(6,a.perDay||1));
- if(!Array.isArray(a.slots)||!a.slots.length){const f=a.fields.find(x=>x.key==='meal'),old=f&&Array.isArray(f.options)?f.options.filter(o=>o!=='Snack'):[];a.slots=(SLOT_PRE[n]||SLOT_PRE[3]).map(([nm,t],i)=>({name:old.length===n&&old[i]?old[i]:nm,t}))}
+ if(!Array.isArray(a.slots)||!a.slots.length){const f=a.fields.find(x=>x.key==='meal'),old=f&&Array.isArray(f.options)?f.options.filter(o=>o!=='Extra'):[];a.slots=(SLOT_PRE[n]||SLOT_PRE[3]).map(([nm,t],i)=>({name:old.length===n&&old[i]?old[i]:nm,t}))}
  if(a.slots.length>n)a.slots=a.slots.slice(0,n);
  if(a.slots.length<n){while(a.slots.length<n)a.slots.push(slotNew(a.slots));a.slots.sort((x,y)=>tMin(x.t)-tMin(y.t))}
- const f=a.fields.find(x=>x.key==='meal');if(f){const want=[...a.slots.map(x=>x.name),'Snack'];if(JSON.stringify(f.options)!==JSON.stringify(want))f.options=want}
+ const f=a.fields.find(x=>x.key==='meal');if(f){const want=[...a.slots.map(x=>x.name),'Extra'];if(JSON.stringify(f.options)!==JSON.stringify(want))f.options=want}
  if(a.reminder&&Array.isArray(a.reminder.list)){const L=a.reminder.list;while(L.length>n)L.pop();while(L.length<n)L.push({t:a.slots[L.length].t,days:[0,1,2,3,4,5,6],once:null})}}
 const slotsOf=a=>{normSlots(a);return a.slots||[]};
-/* The meal that fits a moment: the not-yet-logged meal whose usual time is closest. All logged: Snack. */
+/* The meal that fits a moment: the not-yet-logged meal whose usual time is closest. All logged: Extra. */
 function mealFor(a,ms){const d=new Date(ms),k=key(d),got=new Set(sessOf(a.id).filter(x=>x.date===k).map(x=>x.values.meal)),m=d.getHours()*60+d.getMinutes(),open=slotsOf(a).filter(x=>!got.has(x.name));
- return open.length?open.reduce((b,x)=>Math.abs(tMin(x.t)-m)<Math.abs(tMin(b.t)-m)?x:b).name:'Snack'}
-/* Suggest the first regular meal not logged yet today; Snack once all are in */
+ return open.length?open.reduce((b,x)=>Math.abs(tMin(x.t)-m)<Math.abs(tMin(b.t)-m)?x:b).name:'Extra'}
+/* Suggest the first regular meal not logged yet today; Extra once all are in */
 const mealNext=a=>mealFor(a,Date.now());
 function nextAction(a){
  if(modeOf(a)==='simple')return doneToday(a)?'Done for today. See you tomorrow.':`Just check it off today${a.perDay>1?`, once per ${sing1(a.perDayWord)}`:''}.`;
@@ -838,7 +840,7 @@ function metric(a){
   /* today's food, one total per unit; units that convert (cups and tbsp, g and oz) are added together */
   const tot=[];ss.filter(x=>x.date===TODAY&&x.values.amount!=null&&x.values.amount!=='').forEach(x=>{const u=unitOf(x,fa),v=+x.values.amount||0,g=tot.find(o=>o.u===u||canConvert(u,o.u));if(g)g.v+=g.u===u?v:convert(v,u,g.u);else tot.push({u,v})});
   const un=fa.unit,amt=tot.length?tot.map(o=>`${r2(o.v)} ${uWord(r2(o.v),o.u)}`).join(' + '):`0 ${un}`,line=mixed?'meals per day':`${un} per day`;
-  return{label:'Food today',value:`${amt} · ${todayCount(a)} of ${a.perDay} meals`,sub:(low?`${low} meal${low>1?'s':''} in the last 7 days eaten half or less. `:new Set(ss.filter(x=>parse(x.date)>=addDays(NOW,-7)).map(x=>x.date)).size>=3?'Ate well all week. ':'')+(tr=>tr?`${tr} treat${tr===1?'':'s'} today. `:'')(ss.filter(x=>x.date===TODAY).reduce((t,x)=>t+(+x.values.treats||0),0))+(ws=>ws.length?`Weight ${ws[ws.length-1].values.weight} lb${ws.length>1?(d=>d?`, ${d>0?'up':'down'} ${Math.abs(d)} lb since ${fmtDay(ws[0].date)}`:'')(r1(ws[ws.length-1].values.weight-ws[0].values.weight)):''}. `:'')(ss.filter(x=>G(x.values.weight)))+`Line shows ${line}.`,series:mixed?meals:days}}
+  return{label:'Food today',value:`${amt} · ${todayCount(a)} of ${a.perDay} meals${(x=>x?` · ${x} extra`:'')(ss.filter(x=>x.date===TODAY&&x.values.meal==='Extra').length)}`,sub:(low?`${low} meal${low>1?'s':''} in the last 7 days eaten half or less. `:new Set(ss.filter(x=>parse(x.date)>=addDays(NOW,-7)).map(x=>x.date)).size>=3?'Ate well all week. ':'')+(tr=>tr?`${tr} treat${tr===1?'':'s'} today. `:'')(ss.filter(x=>x.date===TODAY).reduce((t,x)=>t+(+x.values.treats||0),0))+(ws=>ws.length?`Weight ${ws[ws.length-1].values.weight} lb${ws.length>1?(d=>d?`, ${d>0?'up':'down'} ${Math.abs(d)} lb since ${fmtDay(ws[0].date)}`:'')(r1(ws[ws.length-1].values.weight-ws[0].values.weight)):''}. `:'')(ss.filter(x=>G(x.values.weight)))+`Line shows ${line}.`,series:mixed?meals:days}}
  if(hasWorkout(a)&&ss.length&&wkOf(ss[ss.length-1]).length){const ex=chartEx(a);const es=ss.map(s=>wkOf(s).find(e=>e.name===ex)).filter(Boolean),xs=es.map(e=>e1rmSets(e.sets)).filter(v=>v>0);
   if(!xs.length&&es.length){const rs=es.map(e=>e.sets.reduce((t,x)=>t+(+x.reps||0),0)),t=exInfo(ex).m==='t';return{label:`${ex}, total ${t?'seconds':'reps'} per session`,value:rs[rs.length-1]+(t?' s':' reps'),sub:`Up ${rs[rs.length-1]-rs[0]} since you started.`,series:rs}}
   if(xs.length)
@@ -1127,7 +1129,7 @@ function fedStrip(a){const L=lastFed(a),tc=todayCount(a),per=a.perDay||3,today=L
  const mA=today?Math.max(0,Math.round((Date.now()-L.x.at)/6e4)):0,ago=!today?'':mA<1?'just now':mA<60?`${mA} min ago`:`${Math.floor(mA/60)} h ago`;
  const left=today?`<b>Fed ${esc(ago||'today')}</b> · ${esc(L.x.values.meal||'Meal')}`:`<b>Not fed yet today</b>${L?` · last ${esc(L.when)}`:''}`;
  return`<button class="fedstrip" data-act="fedjump" aria-label="Last fed. ${today?'Fed '+esc(ago||'today'):'Not fed yet today'}. ${nx?esc(nxt):'All meals logged today'}"><span>${left}</span><small>${nx?esc(nxt):'All fed today'} ›</small></button>`}
-function fedHTML(a){const L=lastFed(a);if(!L)return'';const v=L.x.values,fa=a.fields.find(f=>f.key==='amount'),u=fa?unitOf(L.x,fa):'',mf=a.fields.find(f=>f.key==='meal'),meals=(mf&&mf.options?mf.options.filter(o=>o!=='Snack'):['Breakfast','Lunch','Dinner']).slice(0,a.perDay||3),td=sessOf(a.id).filter(x=>x.date===TODAY);
+function fedHTML(a){const L=lastFed(a);if(!L)return'';const v=L.x.values,fa=a.fields.find(f=>f.key==='amount'),u=fa?unitOf(L.x,fa):'',mf=a.fields.find(f=>f.key==='meal'),meals=(mf&&mf.options?mf.options.filter(o=>o!=='Extra'):['Breakfast','Lunch','Dinner']).slice(0,a.perDay||3),td=sessOf(a.id).filter(x=>x.date===TODAY);
  return`<div class="metric fedcard"><small style="color:var(--sub)">Last fed</small><div><b>${esc(v.meal||'Meal')} · ${esc(L.when)}</b></div><small style="color:var(--sub)">${[L.ago,v.ate?`ate ${String(v.ate).toLowerCase()}`:'',v.amount?`${v.amount} ${uWord(v.amount,u)}`:''].filter(Boolean).map(esc).join(' · ')}</small><div class="fedchips" role="list" aria-label="Today's meals">${meals.map(mn=>{const d=td.find(x=>x.values.meal===mn);return`<span role="listitem" class="${d?'on':''}" style="${d?`background:${a.color};color:#fff`:''}">${d?'✓ ':''}${esc(mn)}${d&&d.at?` ${clockOf(d.at)}`:''}</span>`}).join('')}</div></div>`}
 function hkCard(a){return`<div class="list" style="margin-top:12px">${hkRow(a)}</div>`}
 function hkExcl(a){const X=(data.hkx||[]).filter(x=>x.activityId===a.id);if(!X.length)return'';const W=LIVE[a.templateId].word;
@@ -1322,7 +1324,7 @@ function dayText(d){d=[...d].sort();if(d.length===7)return'every day';if(!d.leng
 const onceText=k=>parse(k).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 const itemText=i=>`${t12(i.t)}${i.once?', once on '+onceText(i.once):i.days.length===7?'':', '+dayText(i.days)}`;
 function remText(a,short){const r=remOf(a);if(!r)return'Off';const L=remList(r);if(short&&L.length>1)return`${L.length} reminders, from ${t12(L[0].t)}`;return L.map(itemText).join(' · ')}
-function notifBody(a){if(hasSlots(a)){const m=mealNext(a);return m==='Snack'?`All ${a.perDay} meals are logged for ${a.name}.`:`Time for ${m}. Log it in ${a.name} when it's done.`}const n=nextAction(a);return`Time for ${a.name}. ${n.length>80?n.slice(0,78)+'…':n}`}
+function notifBody(a){if(hasSlots(a)){const m=mealNext(a);return m==='Extra'?`All ${a.perDay} meals are logged for ${a.name}.`:`Time for ${m}. Log it in ${a.name} when it's done.`}const n=nextAction(a);return`Time for ${a.name}. ${n.length>80?n.slice(0,78)+'…':n}`}
 function askReminder(a){if(!a||a.remAsked||remOf(a))return;a.remAsked=true;save();ui.rem={id:a.id,step:'ask',list:remDefault(a),skip:true,week:true,on:true}}
 function openRem(a){const r=a.reminder||{};ui.rem={id:a.id,step:'edit',on:r.on===undefined?true:!!r.on,list:r.list||r.times?clone(remList(r)):remDefault(a),skip:r.skip!==false,week:r.week!==false}}
 function commitRem(){const R=ui.rem,a=act(R.id);R.list.forEach(i=>{if(!i.once&&!i.days.length)i.days=[0,1,2,3,4,5,6]});
@@ -1375,7 +1377,7 @@ function modalHTML(){
  if(ui.slots&&!ui.confirm){const E=ui.slots,A=act(E.id);return`<div class="mdim" data-act="slotx"></div><div class="alert stylebox slotbox" role="dialog" aria-label="Meals for ${esc(A.name)}"><b>Meals</b><p class="gl2" style="margin:2px 0 10px;text-align:left">Name each meal and set its usual time. Reminders and the log form use these names.</p>
   <div class="slotl">${E.list.map((x,i)=>`<div class="slotr"><input class="tin" data-sn="${i}" value="${esc(x.name)}" maxlength="18" placeholder="Meal name" aria-label="Name of meal ${i+1}"><input type="time" class="rtime" data-st="${i}" value="${x.t}" aria-label="Usual time for meal ${i+1}">${E.list.length>1?`<button class="rx" data-act="slotdel" data-i="${i}" aria-label="Remove ${esc(x.name||'this meal')}">×</button>`:'<span style="width:44px"></span>'}</div>`).join('')}</div>
   ${E.list.length<6?`<button class="linkb" data-act="slotadd" style="padding:8px 0;text-align:left">+ Add a meal</button>`:`<p class="fhint">Six meals is the most.</p>`}
-  ${E.err?`<p class="fberr">${esc(E.err)}</p>`:''}<p class="fhint" style="text-align:left">Snacks can always be logged too. They do not count toward the day's meals.</p>
+  ${E.err?`<p class="fberr">${esc(E.err)}</p>`:''}<p class="fhint" style="text-align:left">For a feeding outside these meals, choose Extra when you log. It adds to the day's food but does not count toward the meals above.</p>
   <div class="abtns"><button data-act="slotx">Cancel</button><button data-act="slotsave" style="font-weight:600">Save</button></div></div>`}
  if(ui.aset&&!ui.confirm){const A=act(ui.aset);return`<div class="mdim" data-act="asetx"></div><div class="alert stylebox" role="dialog" aria-label="${esc(A.name)} settings"><b>Edit ${esc(A.name)}</b><div class="asetl"><button class="goalrow" data-act="asetgo" data-v="goal"><span>Goal</span><b>${esc(goalText(A))}${A.perDay>1?`, ${A.perDay} ${esc(A.perDayWord||'times')} a day`:''}</b><em>Change ›</em></button><button class="goalrow" data-act="asetgo" data-v="build"><span>${isQuick(A)?'Name and style':'Name and fields'}</span><b>${isQuick(A)?'Simple, one tap':A.fields.filter(f=>!f.hidden).length+' fields'}</b><em>Change ›</em></button>${hasSlots(A)?`<button class="goalrow" data-act="asetgo" data-v="slotedit"><span>Meals</span><b>${esc(slotsOf(A).map(x=>x.name).join(', '))}</b><em>Change ›</em></button>`:''}<button class="goalrow" data-act="asetgo" data-v="remedit"><span>Reminder</span><b>${esc(remText(A))}</b><em>${remOf(A)?'Change':'Set'} ›</em></button>${LIVE[A.templateId]?`<div class="list hkaset">${hkRow(A)}</div>`:''}</div><div class="abtns"><button data-act="asetx" style="font-weight:600">Done</button></div></div>`}
  if(ui.fz&&!ui.confirm){const F=ui.fz,A=act(F.id),S=streak(A),wk=A.schedule.type==='weekly',dd=parse(F.k).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});return`<div class="mdim" data-act="fzok"></div><div class="alert" role="dialog"><b>❄ Covered by a freeze</b><p>${wk?`The week of ${esc(dd)} missed your goal`:`Nothing was logged on ${esc(dd)}`}, so a freeze kept your ${S.n}-${wk?'week':'day'} streak going. You earned it by showing up ${wk?'4 weeks':'7 days'} in a row.</p><p>${wk?'If you did more that week, log it':'If you did it that day, log it'} and the freeze comes back to you.</p><div class="abtns"><button data-act="fzok">OK</button><button data-act="fzlog" style="font-weight:600">${wk?'Log a day that week':'Log this day'}</button></div></div>`}
@@ -1757,7 +1759,7 @@ function bestMoment(a,inR,before){const id=a.templateId,n=inR.length;if(!n)retur
  if(id==='running'){const d=inR.reduce((t,s)=>t+(+s.values.distance||0),0);return`${r1(d)} ${(a.fields.find(f=>f.key==='distance')||{}).unit||'mi'} over ${n} runs`}
  if(id==='cycling'){const d=inR.reduce((t,s)=>t+(+s.values.distance||0),0),m=inR.reduce((t,s)=>t+(+s.values.minutes||0),0);return d?`${r1(d)} ${(a.fields.find(f=>f.key==='distance')||{}).unit||'mi'} over ${n} rides`:`${m} minutes over ${n} rides`}
  if(id==='meditate'){const m=inR.reduce((t,s)=>t+(+s.values.minutes||0),0);return m?`${m} minutes of quiet`:`${n} sits`}
- if(id==='puppy'){const sn=inR.filter(x=>x.values.meal==='Snack').length;return`${n-sn} meals${sn?` and ${sn} snack${sn>1?'s':''}`:''} logged`}
+ if(id==='puppy'){const sn=inR.filter(x=>x.values.meal==='Extra').length;return`${n-sn} meals${sn?` and ${sn} snack${sn>1?'s':''}`:''} logged`}
  if(id==='golf'){const p=inR.filter(s=>s.values.putts!=null).map(s=>+s.values.putts);return p.length?`Best putting ${Math.max(...p)} of 10`:`${n} practice sessions`}
  return`${n} ${n===1?'session':'sessions'}`}
 /* F-57 (ChatGPT ring review, Dec 4): each activity measured against its own goal, as a fraction with its unit.
@@ -1859,7 +1861,7 @@ function logSession(id,values,when){values=cleanVals(values);
  const after=streak(a);
  if(!QUIETQ&&!P().rated&&a.remAsked&&after.n>before&&MILES[a.schedule.type==='daily'?'daily':'weekly'].includes(after.n))setTimeout(()=>{if(!ui.rem&&!ui.sheet){ui.enjoy='ask';render()}},900);
  const pc=a.perDay>1&&s.date===TODAY?todayCount(a):0;
- toast(when&&s.date!==TODAY?`Logged for ${fmtDay(s.date)}.`:pc&&pc<a.perDay?`${pc} of ${a.perDay} ${a.perDayWord||'times'} logged today.`:pc===a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} logged today. ${after.n} ${after.unit} in a row.`:before===0&&(pv=>pv.length>0&&s.at-Math.max(...pv)>6048e5)(sessOf(id).filter(x=>x!==s&&x.at<s.at).map(x=>x.at))?'Welcome back. Every session counts.':(a.schedule.type==='weekly'&&!after.n?`Logged. ${wkFrac(a)} this week.`:`Logged. ${after.n} ${after.unit}${a.schedule.type==='weekly'?' on target':' in a row'}.`),s.id);
+ toast(when&&s.date!==TODAY?`Logged for ${fmtDay(s.date)}.`:hasSlots(a)&&s.values.meal==='Extra'?`Extra feeding logged. ${todayCount(a)>=a.perDay?`All ${a.perDay} meals are already logged today.`:`Still ${todayCount(a)} of ${a.perDay} meals today.`}`:pc&&pc<a.perDay?`${pc} of ${a.perDay} ${a.perDayWord||'times'} logged today.`:pc===a.perDay?`All ${a.perDay} ${a.perDayWord||'times'} logged today. ${after.n} ${after.unit} in a row.`:before===0&&(pv=>pv.length>0&&s.at-Math.max(...pv)>6048e5)(sessOf(id).filter(x=>x!==s&&x.at<s.at).map(x=>x.at))?'Welcome back. Every session counts.':(a.schedule.type==='weekly'&&!after.n?`Logged. ${wkFrac(a)} this week.`:`Logged. ${after.n} ${after.unit}${a.schedule.type==='weekly'?' on target':' in a row'}.`),s.id);
  const tn=targetNote(a,values);if(tn&&ui.toast)ui.toast.msg+=' '+tn;
  if(a.templateId==='pills'&&values.dose){const low=[];medsAt(a,values.dose).forEach(m=>{if(m.left!=null&&m.left!==''){m.left=Math.max(0,+m.left-(m.count||1));if(m.left<=7)low.push(`${m.name} (${m.left} left)`)}});save();if(ui.toast){ui.toast.msg=`${values.dose} dose logged${pc?`, ${pc} of ${a.perDay} today`:''}.`+(low.length?` Running low: ${low.join(', ')}.`:'')}}
 }
@@ -1981,7 +1983,7 @@ document.addEventListener('click',e=>{
   case'wpman':{const A=act(ui.wpop);ui.wpop=null;openLog(A);break}
   case'close':{const c=ui.sheet;if(c&&c.mode==='log'&&c.v0!==undefined&&!sheetClean(c)){c.confirm=true;break}ui.sheet=null;ui.min=false;break}
   case'more':sh.more=true;break;
-  case'set':{const f=act(sh.id).fields.find(x=>x.key===d.f);let v=d.v;if(f.type==='boolean')v=v==='true';if(f.type==='rating')v=+v;sh.v[d.f]=v;sh.pre.delete(d.f);if(d.f==='meal')applyMeal(sh,v);
+  case'set':{const f=act(sh.id).fields.find(x=>x.key===d.f);let v=d.v;if(f.type==='boolean')v=v==='true';if(f.type==='rating')v=+v;sh.v[d.f]=v;sh.pre.delete(d.f);if(d.f==='meal')applyMeal(sh,v);if(d.f==='meal'&&v==='Extra'&&hasSlots(act(sh.id)))toast(`Extra adds to today's food. It does not count toward your ${act(sh.id).perDay} meals.`);
    if(act(sh.id).templateId==='strength'&&d.f==='exercise'){const prev=[...sessOf(sh.id)].reverse().find(s=>s.values.exercise===v);if(prev){sh.v.sets=clone(prev.values.sets);sh.prompt=`Prefilled from your last ${v}.`}}break}
   case'ddpick':{sh.v[d.f]=d.v;sh.pre.delete(d.f);if(d.f==='food')applyFood(sh,d.v);if(d.f==='beans'){const lb=[...sessOf(sh.id)].reverse().find(x=>x.values.beans===d.v);if(lb)['dose','grind'].forEach(k=>{if(lb.values[k]!=null){sh.v[k]=lb.values[k];sh.pre.add(k)}})}break}
   case'ddedit':sh.ddedit=sh.ddedit===d.f?null:d.f;break;
@@ -2136,7 +2138,7 @@ document.addEventListener('click',e=>{
   case'slotadd':{const E=ui.slots;E.list.push({...slotNew(E.list),was:-1});E.list.sort((x,y)=>tMin(x.t)-tMin(y.t));E.err=null;break}
   case'slotdel':{ui.slots.list.splice(+d.i,1);ui.slots.err=null;break}
   case'slotsave':{const E=ui.slots,A=act(E.id),names=E.list.map(x=>x.name.trim());
-   if(names.some(x=>!x)){E.err='Give every meal a name.';break}if(new Set(names.map(x=>x.toLowerCase())).size<names.length){E.err='Two meals have the same name.';break}if(names.some(x=>x.toLowerCase()==='snack')){E.err='"Snack" is already there for extras. Pick another name.';break}
+   if(names.some(x=>!x)){E.err='Give every meal a name.';break}if(new Set(names.map(x=>x.toLowerCase())).size<names.length){E.err='Two meals have the same name.';break}if(names.some(x=>x.toLowerCase()==='extra')){E.err='"Extra" is already there for feedings outside your meals. Pick another name.';break}
    const old=slotsOf(A).map(x=>x.name),ren=new Map;E.list.forEach(x=>{if(x.was>=0&&old[x.was]!==x.name.trim())ren.set(old[x.was],x.name.trim())});
    if(ren.size)sessOf(A.id).forEach(s=>{if(ren.has(s.values.meal))s.values.meal=ren.get(s.values.meal)});
    const oldRem=A.reminder&&Array.isArray(A.reminder.list)?A.reminder.list:null;
