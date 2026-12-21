@@ -584,7 +584,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 function instantiate(t,id,created){const a=clone(t);a.templateId=t.id;a.id=id||t.id;a.created=created||TODAY;return a}
 /* D-077 Launch mode: show the app the way version 1 ships. f = featured, h = held back for a later release, anything else = found by search.
    Nothing is removed: every activity stays in TEMPLATES and in the tests (the tests open the page with ?all=1). Swift: a 'released' flag on each catalog entry. */
-const REL={espresso:'f',drums:'f',puppy:'f',reading:'f',walking:'f',running:'f',cycling:'f',strength:'h',calisthenics:'h',pills:'h'},FEAT=['espresso','drums','puppy','reading','walking','running','cycling'];
+/* D-118 (Dec 21): version 1 is ten things: nine ready-made activities and your own. Meditate and Golf are shown; Guitar, Piano, Violin and Singing are held back with Strength, Calisthenics and Pills. */
+const REL={espresso:'f',drums:'f',puppy:'f',reading:'f',walking:'f',running:'f',cycling:'f',meditate:'f',golf:'f',music:'h',piano:'h',violin:'h',singing:'h',strength:'h',calisthenics:'h',pills:'h'},FEAT=['reading','walking','running','cycling','meditate','drums','espresso','puppy','golf'];
 const ALLQ=/[?&]all=1/.test(location.search),FIRSTQ=/[?&]first=1/.test(location.search),QUIETQ=/[?&]quiet=1/.test(location.search),DEMOQ=/[?&]demo=1/.test(location.search); /* quiet: tests switch off the delayed 'Enjoying Steady?' prompt, which fires on streak milestones and so depends on the date */
 const launch=()=>{const v=data&&data.prefs&&data.prefs.launch;return v!==undefined?!!v:!ALLQ};
 const tplShown=q=>!launch()?Object.values(TEMPLATES):q?Object.values(TEMPLATES).filter(t=>REL[t.id]!=='h').sort((x,y)=>(REL[x.id]==='f'?0:1)-(REL[y.id]==='f'?0:1)):FEAT.map(k=>TEMPLATES[k]);
@@ -1023,10 +1024,14 @@ const detailFields=x=>x.fields.filter(f=>!f.hidden&&!['boolean','note'].includes
 /* F-133: a one-tap activity already checked off today has one entry for the day. Details are added to it, not logged as a second entry. */
 const quickToday=a=>isQuick(a)&&(a.perDay||1)<=1?sessOf(a.id).filter(x=>x.date===TODAY).slice(-1)[0]||null:null;
 const openFull=a=>{const t=quickToday(a);if(t){openEdit(t.id);return}openLog(a);if(ui.sheet&&ui.sheet.mode==='log'&&ui.sheet.id===a.id){ui.sheet.full=true;ui.sheet.more=true;a.fields.filter(f=>f.type==='boolean'&&f.default===true).forEach(f=>{ui.sheet.v[f.key]=true})}};
-function modeOf(a){if(a.mode)return a.mode;if(a.tier==='Quick'&&a.fields[0]&&a.fields[0].type==='boolean')return'simple';return coachable(a)?'guided':'track'}
-function modesFor(x){const m=['simple'];if(clockF(x)&&!LIVE[x.templateId||x.id]&&(x.templateId||x.id)!=='espresso')m.push('timer');if(detailFields(x).length)m.push('track');if(coachable(x))m.push('guided');return m}
+/* D-118: Coach is held back from version 1 and may never ship. In version-1 view no activity is in Coach and Coach is not offered. Nothing is deleted: the 'Everything built' switch in Settings brings it back, for the tests and in case it returns. */
+const coachOn=()=>!launch();
+function modeOf(a){if(a.mode)return a.mode==='guided'&&!coachOn()?'track':a.mode;if(a.tier==='Quick'&&a.fields[0]&&a.fields[0].type==='boolean')return'simple';return coachable(a)&&coachOn()?'guided':'track'}
+function modesFor(x){const m=['simple'];if(clockF(x)&&!LIVE[x.templateId||x.id]&&(x.templateId||x.id)!=='espresso')m.push('timer');if(detailFields(x).length)m.push('track');if(coachable(x)&&coachOn())m.push('guided');return m}
 function setMode(a,m){a.mode=m;if(m==='guided'){if(a._program){a.program=a._program;delete a._program}if(a._progress){a.progress=a._progress;delete a._progress}}
  else{if(a.program){a._program=a.program;delete a.program}if(a.progress){a._progress=a.progress;delete a.progress}}}
+function syncCoach(){let ch=false;data.activities.forEach(a=>{const g=a.mode==='guided'||(!a.mode&&!!(a.program||a.progress));if(!coachOn()&&g){setMode(a,'track');a._coach=true;ch=true}else if(coachOn()&&a._coach){setMode(a,'guided');delete a._coach;ch=true}});return ch}
+if(syncCoach())try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){}
 const isQuick=a=>modeOf(a)==='simple';
 const LIVE={walking:{cad:108,mi:1/2200,word:'walk',ic:'🚶'},running:{cad:162,mi:1/1500,word:'run',ic:'🏃',gps:true,in:'Treadmill'},cycling:{cad:0,mi:0,word:'ride',ic:'🚴',gps:true,mph:15.3,in:'Indoor'}}
 /* D-076 GPS (sandbox simulates it): outdoor runs and rides measure distance by GPS; indoor runs fall back to the step estimate; indoor rides record time only. */
@@ -1318,7 +1323,7 @@ function onboardHTML(){const o=ui.ob;
   <button class="primary" style="background:var(--tintbg)" data-act="obnext">Get started</button></div>`;
  const T=Object.values(TEMPLATES),n=o.sel.length;
  return`<div class="ob${fa}"><div class="obh"><button class="linkb" data-act="obback">‹ Back</button></div><b class="obq">${launch()?'What do you want to start with?':'What do you want to keep up?'}</b><p class="obsub">${launch()?'Pick one to start. You can add more any time.':`Pick up to ${FREE_MAX} to start. You can change, rename or add more any time.`}</p>
-  <input class="tin obsearch" data-obq value="${esc(o.q||'')}" placeholder="${launch()?'Search: guitar, piano…':'Search: coffee, gym, piano, vitamins'}" aria-label="Search templates" autocomplete="off">
+  <input class="tin obsearch" data-obq value="${esc(o.q||'')}" placeholder="${launch()?'Search: reading, walking, coffee…':'Search: coffee, gym, piano, vitamins'}" aria-label="Search templates" autocomplete="off">
   <div id="obgrid">${obGrid()}</div>
   ${n?`<div class="obpicks"><b>Your picks</b>${o.sel.map(id=>{const t=TEMPLATES[id],ms=modesFor(t),cur=o.modes[id]||modeOf({...t,templateId:id});return`<div class="obpick"><span class="ic" style="background:${t.color}">${esc(t.glyph)}</span><div><b>${esc(t.name)}</b><div class="seg">${ms.map(m=>`<button class="${cur===m?'on':''}" style="${cur===m?'background:var(--tintbg)':''}" data-act="obmode" data-id="${id}" data-v="${m}">${MODE_TAG[m]}</button>`).join('')}</div><small>${esc(styleText(t,cur)[1])}</small>${goalPick((o.goal||{})[id]||goalOf(t),'obgoal',id,(o.per||{})[id]||t.perDay||1)}${t.perDay>1?`<div class="seg obper"><span>${esc(t.perDayWord||'times')} a day</span>${[2,3,4].map(k=>`<button class="${((o.per||{})[id]||t.perDay)===k?'on':''}" style="${((o.per||{})[id]||t.perDay)===k?'background:var(--tintbg)':''}" data-act="obper" data-id="${id}" data-v="${k}">${k}</button>`).join('')}</div>`:''}</div></div>`}).join('')}</div>`:''}
   ${o.err?`<p class="fberr" style="text-align:center">${o.err}</p>`:''}
@@ -2148,7 +2153,7 @@ document.addEventListener('click',e=>{
   case'tball':ui.tball=ui.tball===d.id?null:d.id;break;
   case'distcycle':{const to=distU()==='km'?'mi':'km';setDist(to);toast(`Distance now in ${to==='km'?'kilometers':'miles'}, everywhere.`);break}
   case'tscycle':P().ts=({100:120,120:135})[P().ts||100]||100;save();applyTS();toast(P().ts===100?'Default text size.':`Text at ${P().ts}%, like Larger Text on iPhone. Shows on a phone, not on a computer.`);break;
-  case'launchtog':P().launch=!launch();save();toast(launch()?'Showing version 1: six featured activities, more by search.':'Showing everything built, including activities planned for later.');break;
+  case'launchtog':P().launch=!launch();syncCoach();save();toast(launch()?'Showing version 1: nine ready-made activities and your own. Coach is off.':'Showing everything built, including Coach and activities planned for later.');break;
   case'firstlaunch':ui.confirm={title:'See first launch?',msg:'This clears the sandbox so you can try the app as a new user. You can restore the demo data any time in Settings.',kind:'firstlaunch'};break;
   case'demodata':{const L=launch(),lp=P().launch;data=L?seedLaunch():seed();data.demoVer=6;data.prefs={sort:'custom',dir:'desc',hidden:[],showAll:true};if(lp!==undefined)data.prefs.launch=lp}save();ui.tab='today';ui.detail=null;toast('Demo data restored.');break;
   case'plancycle':{const o=['demo','free','trial','plus'];P().plan=o[(o.indexOf(plan())+1)%o.length];save();break}
